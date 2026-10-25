@@ -11,8 +11,8 @@ import {
   searchDocument,
   wireFindControls,
 } from './find-host.js';
-import { buildFindRegExp, clearMarks } from './find-scan.js';
-import type { FindOptions } from './find-scan.js';
+import { buildFindRegExp, clearMarks, invalidateFindDocument } from './find-scan.js';
+import type { FindMatch, FindOptions } from './find-scan.js';
 import { keptMatchIndex, nextMatchIndex, prevMatchIndex } from './navigation.js';
 
 // _createFindController が返す公開メソッド。他モジュール（truncation.ts /
@@ -24,6 +24,7 @@ interface FindController {
   next(): void;
   prev(): void;
   refresh(resetToFirst?: boolean): void;
+  invalidate(): void;
   applyHostSettings(): void;
   initControls(): void;
   setTruncated(value: boolean): void;
@@ -44,12 +45,11 @@ function isFindInputFocused(): boolean {
 function _createFindController(): FindController {
   var options: FindOptions = { caseSensitive: false, wholeWord: false, useRegex: false };
   var query = '';
-  var matches: HTMLElement[] = [];
+  var matches: FindMatch[] = [];
   var currentIndex = -1;
-  // いま現在位置の印が付いている <mark>。付け替えのたびに全マッチを走査しないよう
-  // 直前の要素だけを覚えておく。clearMarks で DOM ごと消えるため、
+  // 付け替えのたびに全マッチを走査せず、直前の印だけを覚える。
   // 列を作り直す経路（run / close）では併せて undefined に戻す。
-  var currentHighlight: HTMLElement | undefined;
+  var currentHighlight: FindMatch | undefined;
   // 段階読み込み中(まだ全チャンクを読み終えていない)かどうか。setTruncated が更新する。
   var truncated = false;
 
@@ -105,6 +105,13 @@ function _createFindController(): FindController {
     }
   }
 
+  function invalidate(): void {
+    invalidateFindDocument();
+    matches = [];
+    currentHighlight = undefined;
+    // Keep currentIndex so refresh can restore the user's place after rendering.
+  }
+
   function next(): void {
     if (matches.length === 0) return;
     moveTo(nextMatchIndex(currentIndex, matches.length));
@@ -125,10 +132,6 @@ function _createFindController(): FindController {
       useRegex: options.useRegex,
     });
     run();
-  }
-
-  function applyHostSettings(): void {
-    applyFindHostSettings(options);
   }
 
   function initControls(): void {
@@ -157,9 +160,8 @@ function _createFindController(): FindController {
     releaseBar('find');
     document.getElementById('mmd-find-panel')!.style.display = 'none';
     clearMarks();
-    matches = [];
+    invalidate();
     currentIndex = -1;
-    currentHighlight = undefined;
   }
 
   // 段階読み込み状態の変化を件数表示(「表示範囲内」ラベル)へ反映する。
@@ -181,7 +183,10 @@ function _createFindController(): FindController {
     next: next,
     prev: prev,
     refresh: refresh,
-    applyHostSettings: applyHostSettings,
+    invalidate: invalidate,
+    applyHostSettings: () => {
+      applyFindHostSettings(options);
+    },
     initControls: initControls,
     setTruncated: setTruncated,
   };

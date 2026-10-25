@@ -27,13 +27,16 @@ function tokenizeCsvRows(content: string, delimiter: string): CsvCell[][] {
   var rows: CsvCell[][] = [];
   var row: CsvCell[] = [];
   var value = '';
-  var raw = '';
+  var fieldStart = 0;
+  var valueStart = 0;
   var inQuotes = false;
   var i = 0;
   function pushField(): void {
-    row.push({ value: value, raw: raw });
+    // 通常文字を 1 文字ずつ複製せず、クオートと区切りの間をまとめて取り出す。
+    row.push({ value: value + content.slice(valueStart, i), raw: content.slice(fieldStart, i) });
     value = '';
-    raw = '';
+    fieldStart = i + 1;
+    valueStart = fieldStart;
   }
   function pushRow(): void {
     pushField();
@@ -46,29 +49,28 @@ function tokenizeCsvRows(content: string, delimiter: string): CsvCell[][] {
     var ch = content[i]!;
     if (inQuotes) {
       if (ch === '"') {
+        value += content.slice(valueStart, i);
         // 直後にもう1つ " があれば RFC 4180 のエスケープされたクオート("" → ")。
         // value には 1 個の " だけを積み、raw には元の "" を丸ごと残す。
         if (i + 1 < content.length && content[i + 1] === '"') {
           value += '"';
-          raw += '""';
           i += 2;
         } else {
           // エスケープでない単独の " はクオートフィールドの終端。
-          raw += ch;
           inQuotes = false;
           i++;
         }
+        valueStart = i;
       } else {
         // クオート内ではデリミタ・改行もすべて通常文字として蓄積する
         // (行またぎのセルを1フィールドとして扱うための核心部分)。
-        value += ch;
-        raw += ch;
         i++;
       }
     } else if (ch === '"') {
+      value += content.slice(valueStart, i);
       inQuotes = true;
-      raw += ch;
       i++;
+      valueStart = i;
     } else if (ch === delimiter) {
       pushField();
       i++;
@@ -79,19 +81,19 @@ function tokenizeCsvRows(content: string, delimiter: string): CsvCell[][] {
       if (i < content.length && content[i] === '\n') {
         i++;
       }
+      fieldStart = i;
+      valueStart = i;
     } else if (ch === '\n') {
       pushRow();
       i++;
     } else {
-      value += ch;
-      raw += ch;
       i++;
     }
   }
   // 末尾行の確定: ループ終了時点で未確定のフィールド/行が残っていれば push する。
-  // ただし content が改行で終わっている場合は既に pushRow 済みで value/raw/row が
-  // 空のため、ここでの再 push を条件付きでスキップし、末尾に幻の空行を作らない。
-  if (value !== '' || raw !== '' || row.length > 0) {
+  // ただし content が改行で終わっている場合は既に pushRow 済みで未処理の文字と
+  // row が無いため、末尾に幻の空行を作らない。
+  if (i > fieldStart || row.length > 0) {
     pushRow();
   }
   return rows;
