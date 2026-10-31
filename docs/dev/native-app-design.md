@@ -15,6 +15,7 @@ befold は macOS 向けの Mermaid ダイアグラム・ビューアアプリで
 - [ビューアの操作 UI](./viewer-ui.md) — ズーム・検索・文書内ジャンプ・表示モード・サイドバー
 - [ビューア描画データフロー](./viewer-rendering-dataflow.md) — ファイル種別ごとの描画差異と、監視 → Store → WebView → JS の一気通貫
 - [テキスト読み込みデータフロー](./text-loading-dataflow.md) — Swift 側の読み込み（チャンク分割・エンコーディング・サイズ制限）
+- [CSV/TSV ネイティブクエリ](./csv-query-backend.md) — 全件フィルター・ソート・見出し判定のバックエンド API（UI 未接続）
 - [QuickLook 拡張の仕様と実現方法](./quicklook.md) — appex 構成・サンドボックス制約・描画エンジン共有
 - [CLI 起動経路とワイヤプロトコル](./cli-launch.md) — `befold` コマンドから本体アプリへの起動・転送
 
