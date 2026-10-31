@@ -122,6 +122,12 @@ public struct NormalizedTextCache: Sendable {
         }
     }
 
+    /// 全量正規化後だけ共有できる不変スナップショット。以後この配列には追記しない。
+    var completeSnapshotBytes: [UInt8] {
+        precondition(isFullyNormalized)
+        return normalizedBytes
+    }
+
     var normalizedByteCount: Int {
         normalizedBytes.count
     }
