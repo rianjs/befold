@@ -1,12 +1,13 @@
 import Foundation
 
-/// ビューアごとのクエリ寿命を管理する。新しい要求は以前の要求を取り消す。
+/// ビューアごとのクエリ寿命を管理する。新しい要求は以前の処理中の要求を取り消す。
+/// 最後に成功した結果は、次の成功または文書切替までページ化できる。
 /// DOM や表示モードは持たず、結果の documentID/queryID を UI へ返す。
 public actor CsvQuerySession {
     private var engine: CsvQueryEngine
     private let cacheByteLimit: Int
     private var documentID: UUID
-    private var latestQueryID: UUID?
+    private var appliedQueryID: UUID?
     private var revision: UInt64 = 0
     private var pending: Task<CsvQueryResult, Error>?
     private let beforePublish: (@Sendable (CsvQueryResult) async -> Void)?
@@ -46,7 +47,7 @@ public actor CsvQuerySession {
                 try Task.checkCancellation()
                 guard revision == requestRevision else { throw CancellationError() }
                 pending = nil
-                latestQueryID = result.queryID
+                appliedQueryID = result.queryID
                 return result
             } catch {
                 if revision == requestRevision { pending = nil }
@@ -57,26 +58,28 @@ public actor CsvQuerySession {
         }
     }
 
-    /// 現在の結果だけを actor 上でページ化する。新クエリや文書切替後の古いページ要求は拒否する。
+    /// 最後に成功した結果だけをページ化する。置換要求の実行中・失敗後も利用できる。
+    /// 新しい結果の成功または文書切替後は、以前の結果へのページ要求を拒否する。
     public func page(_ result: CsvQueryResult, offset: Int, limit: Int) throws -> CsvQueryPage {
         try Task.checkCancellation()
-        guard result.documentID == documentID, result.queryID == latestQueryID else {
+        guard result.documentID == documentID, result.queryID == appliedQueryID else {
             throw CsvQueryError.staleResult
         }
         return try result.page(offset: offset, limit: limit)
     }
 
-    /// 表示終了などで現在の要求を無効化する。完成済みの列キャッシュは再利用できる。
+    /// 処理中の要求だけを無効化する。最後に成功した結果と列キャッシュは保持する。
     public func cancel() {
         revision &+= 1
-        latestQueryID = nil
         pending?.cancel()
         pending = nil
     }
 
-    /// ファイル変更時は別のスナップショットへ切り替え、古い要求とキャッシュを破棄する。
+    /// 処理中の要求・適用済み結果・列キャッシュを破棄し、文書を切り替える。
+    /// 同じ CsvDocument 値を渡した場合も、以前の結果へのページ要求は無効になる。
     public func replaceDocument(_ document: CsvDocument) {
         cancel()
+        appliedQueryID = nil
         documentID = document.documentID
         engine = CsvQueryEngine(document: document, cacheByteLimit: cacheByteLimit)
     }

@@ -6,6 +6,6 @@ public enum CsvQueryLimits: Sendable {
     public static let maxColumns = 16384
     public static let maxPageCells = 100_000
     public static let maxPageUTF8Bytes = 4 * 1024 * 1024
-    /// 一つのクエリが同時に使う列の概算。保持キャッシュの上限とは独立して適用する。
+    /// 一列を処理する作業量の概算。列は順に解放し、保持キャッシュの上限とは独立して適用する。
     public static let maxWorkingColumnBytes = 256 * 1024 * 1024
 }

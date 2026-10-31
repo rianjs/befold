@@ -193,14 +193,14 @@ struct CsvDocumentTests {
     @Test("列数制限を超えた文書を部分インデックスとして返さない")
     func rejectsTooManyColumns() {
         let source = String(repeating: ",", count: CsvQueryLimits.maxColumns)
-        #expect(throws: CsvQueryError.resourceLimit) { try makeDocument(source) }
+        #expect(throws: CsvQueryError.resourceLimit(.columnCount)) { try makeDocument(source) }
     }
 
     @Test("レコード上限の境界は末尾改行による架空レコードで超過しない")
     func enforcesRecordLimitAtLogicalBoundary() throws {
         let accepted = try CsvRecordIndex(bytes: Array("a\nb\n".utf8), delimiter: .comma, maximumRecords: 2)
         #expect(accepted.recordCount == 2)
-        #expect(throws: CsvQueryError.resourceLimit) {
+        #expect(throws: CsvQueryError.resourceLimit(.recordCount)) {
             try CsvRecordIndex(bytes: Array("a\nb\nc".utf8), delimiter: .comma, maximumRecords: 2)
         }
     }
@@ -215,8 +215,8 @@ struct CsvDocumentTests {
             "small",
             "large",
         ])
-        #expect(throws: CsvQueryError.resourceLimit) { try document.row(at: 1) }
-        #expect(throws: CsvQueryError.resourceLimit) { try document.column(
+        #expect(throws: CsvQueryError.resourceLimit(.fieldBytes)) { try document.row(at: 1) }
+        #expect(throws: CsvQueryError.resourceLimit(.fieldBytes)) { try document.column(
             at: 1,
             maximumEstimatedBytes: CsvQueryLimits.maxWorkingColumnBytes
         ).values }

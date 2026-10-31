@@ -40,10 +40,16 @@ let page = try await session.page(result, offset: 0, limit: 200)
 展開を一度だけ適用し、桁区切り・負数の装飾などの表示書式は照合へ持ち込まない。
 元のスナップショットとファイルは並べ替えても変化しない。
 
-照会する列だけを全件走査し、列型とキーをキャッシュする。未照会の型は
-`unknown`。非空値が一つ以上あり、全非空値が厳密な ASCII 十進数で先頭ゼロを
-含まない場合に `decimal`、それ以外は `text` とする。空列や `1/3`、指数表記、
-途中に非数値がある列は `text`。型判定はフィルター結果に依存しない。
+照会する列を一列ずつ全件走査し、その列の全述語で候補レコード番号を絞る。
+次の列へ進む前に作業列への参照を解放し、保持キャッシュだけをその独立した予算内で残す。
+同じ列の複数述語はまとめて処理し、ソート列は最後に一度だけ準備して絞り込み後に並べる。
+全列の値を同時に持つ配列・辞書は作らず、確定済みの列型だけを結果メタデータへ残す。
+
+未照会の型は `unknown`。非空値が一つ以上あり、全非空値が厳密な ASCII 十進数で
+先頭ゼロを含まない場合に `decimal`、それ以外は `text` とする。
+空列や `1/3`、指数表記、途中に非数値がある列は `text`。
+型判定は候補行数やフィルター結果に依存しない。候補がゼロになっても後続列の
+型・述語を検証し、不正な数値や非数値列への数値比較を黙認しない。
 
 - `contains` / `equals` / `oneOf` は大文字小文字を区別するリテラル照合。
   検索入力のバックスラッシュや正規表現は展開しない。Swift String の Unicode
@@ -80,14 +86,22 @@ let page = try await session.page(result, offset: 0, limit: 200)
 不変バイト列を共有する。表示読み込みの `currentLine` / 再開位置を進めない。
 初期の短いプレビューや QuickLook が自動的に全量索引を作ることはない。
 
-セッションはビューア/文書ごとに作る。新しい `query` は前の仕事をキャンセルし、
-完了時にもリビジョンを確認する。`replaceDocument` は以前の仕事と型キャッシュを破棄する。
-同じ内容でも別文書は別の `documentID` を持つ。`cancel` は現在の要求とページを
-無効化し、完成済みの列キャッシュは残す。非表示/終了時の呼び出しは将来の UI 層の責務。
+セッションはビューア/文書ごとに作る。処理中の要求のリビジョンと、最後に適用した
+成功結果の識別子を分ける。新しい `query` は以前の処理中要求だけをキャンセルし、
+適用済み結果はページ取得を含めて維持する。最新要求が成功し、完了時のリビジョンが
+一致した時だけ結果を置き換える。失敗、呼び出し元のキャンセル、`cancel` では
+適用済み結果を消さない。初回要求の失敗には以前の成功結果は存在しない。
 
-`session.page` は現在の結果だけを actor 上で復号し、古い結果には `staleResult` を返す。
+`replaceDocument` は以前の仕事・適用済み結果・型キャッシュをすべて破棄する。
+同じ `CsvDocument` 値を渡した場合も再設定として無効化する。
+別スナップショットは内容が同じでも別の `documentID` を持つ。
+終了時はセッションを破棄し、非表示中の処理を止めたい場合は `cancel` を使う。
+
+`session.page` は適用済み結果を actor 上で復号する。置換要求の実行中・失敗後も
+同じ結果へページ要求できるが、新結果の適用成功後や文書の再設定後は `staleResult` にする。
 `result.page` は履歴スナップショットの同期 API なので、大きいページを MainActor 上で
-呼ばない。UI は応答を描画するときも documentID/queryID/offset を照合する必要がある。
+呼ばない。UI は未適用の編集値と表示中の適用済み条件を区別し、応答を描画するときも
+表示中の documentID/queryID/offset を照合する必要がある。
 
 走査・キー構築・ソートなどの長い反復はキャンセルを確認する。ただし既存のファイル
 読み込み、ハッシュ、エンコーディング判定や一つの文字列比較は不可分であり、
@@ -110,22 +124,46 @@ let page = try await session.page(result, offset: 0, limit: 200)
 | ページの列名とセル値 UTF-8 バイト合計 | 4 MiB |
 | `oneOf` 入力の UTF-8 合計 | 4 MiB |
 | 列キャッシュの保持量概算 | 既定 64 MiB、変更可 |
-| 一クエリが同時に使う列の作業量概算 | 256 MiB、固定 |
+| 一列を準備する作業量概算 | 256 MiB、固定 |
 
-保持キャッシュとは別に、一クエリで同時に使う全列を 256 MiB の作業予算へ数える。
-キャッシュから再利用した列も数え、配列を予約する前、値を復号する前、数値キーを
-作る前に残り予算を確認する。推定値が超えたら `resourceLimit` で失敗し、
-部分的な結果は返さない。行数の多い疎な CSV で、複数列の空セル配列だけが
-際限なく膨らむ経路もこの予算で止める。
+保持キャッシュとは別に、現在処理する一列を 256 MiB の作業予算へ数える。
+複数のフィルター列の推定量を合算して要求を拒否することはない。
+一列ごとに、配列を予約する前、値を復号する前、数値キーを作る前に予算を確認する。
+キャッシュから再利用した列にも同じ一列の上限を適用する。
+一列だけで上限を超える場合は `resourceLimit(.workingMemory)` を返し、
+途中までの結果を成功として返さない。行数の多い疎な CSV でも、フィルター列数に
+比例して作業用の空セル配列を同時保持しない。
 
 両予算は配列の capacity と文字列・数値キーの格納量に対する保守的な概算であり、
 プロセス RSS の上限ではない。元のスナップショット、結果のレコード番号、
 一フィールドの復号中に使う一時領域などは別に存在する。保持予算を超える列も、
 作業予算に収まる限りキャッシュせずそのクエリ内だけで使う。ページのバイト上限も意味値の
 合計であり、JSON エスケープやメタデータのシリアライズ後サイズではない。
-ページはレコード境界で短くし、一行さえ入らない場合は `resourceLimit` にする。
+ページはレコード境界で短くし、一行さえ入らない場合は `resourceLimit(.pageRowBytes)` にする。
 フィールド・レコード・列の上限超過でも明示的に失敗し、ファイルの先頭だけに
 範囲を狭めた「全件結果」を返してはならない。
+
+### エラーの分類
+
+<!-- derived-from #資源上限 -->
+
+`CsvQueryError.resourceLimit` は `CsvResourceLimitReason` を持つ。UI はエラー文字列を
+解析せず、原因に応じて説明と復帰操作を選べる。失敗時の既存結果の扱いは
+[寿命・非同期](#寿命非同期)に従い、空結果や「一致ゼロ」へ置き換えない。
+
+| 原因 | 意味 |
+| --- | --- |
+| `workingMemory` | 一列の値・数値キーを準備する作業量が上限を超える |
+| `fieldBytes` | 元データの一つの生フィールドが復号上限を超える |
+| `recordCount` / `columnCount` | 文書の論理レコード数または列数が上限を超える |
+| `queryLiteralBytes` | 一つの検索入力が上限を超える |
+| `queryValuesBytes` | 一つの `oneOf` の検索入力合計が上限を超える |
+| `pageMetadataBytes` | 列名だけでページのバイト上限を超える |
+| `pageRowBytes` | 列名と一行のセル値がページへ収まらない |
+
+元ファイルの 100 MiB 上限は既存の `NormalizedTextCacheError.fileTooLarge`、
+文字コードの問題は既存の読み込みエラーが表す。これらをクエリの作業メモリ不足と混同しない。
+上限値・キャッシュ設定はバックエンドの契約であり、ユーザー向けの警告文はここで固定しない。
 
 ## 検証
 
@@ -133,7 +171,8 @@ let page = try await session.page(result, offset: 0, limit: 200)
 
 `CsvDocumentTests` / `CsvHeaderTests` / `CsvDecimalKeyTests` /
 `CsvQueryEngineTests` / `CsvQueryPageTests` / `CsvQueryLimitTests` /
-`CsvSnapshotLoaderTests` / `CsvSnapshotLoaderIntegrationTests` / `CsvQuerySessionTests` / `CsvQuerySupersessionTests` が構文・値・全件照会・
+`CsvQueryWorkingBudgetTests` / `CsvSnapshotLoaderTests` / `CsvSnapshotLoaderIntegrationTests` /
+`CsvQuerySessionTests` / `CsvQuerySupersessionTests` / `CsvQueryRetentionTests` が構文・値・全件照会・
 ページ境界・キャンセル・ファイル置換を守る。性能は最適化ビルドで別に測り、
 環境依存の時間・メモリ数値を単体テストの合否に使わない。
 
@@ -143,7 +182,8 @@ let page = try await session.page(result, offset: 0, limit: 200)
 <!-- derived-from #資源上限 -->
 
 Apple M4 Pro / 48 GiB、macOS 27.0.1（26A434）、Apple Swift 6.4 の `swiftc -O` で、
-本番の `CsvDocument.load(contentsOf:)` と `CsvQuerySession.query` を計測した。
+列を一つずつ処理する本番実装の `CsvDocument.load(contentsOf:)` と
+`CsvQuerySession.query` を計測した。以下の表は逐次実装の結果である。
 各条件を別プロセスで 3 回、競合するビルドを止めて順番を交互に実行し、各プロセスで
 同じクエリを 3 回繰り返した。以下は中央値（最大値）。読込/初回は各 3 標本、反復は各 9 標本。
 OS のファイルキャッシュを消去した測定ではない。
@@ -155,21 +195,21 @@ OS のファイルキャッシュを消去した測定ではない。
 
 | 入力 | キャッシュ MiB | 読込 ms | 初回ソート ms | 反復ソート ms | 反復複合フィルター ms | プロセス最大 RSS MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| jobs.csv（利用者提供、8,275 行） | 64 | 13.57 (14.50) | 7.65 (8.13) | 0.75 (0.90) | 0.19 (0.21) | 26.56 (26.97) |
-| 13 列合成（18,221 行） | 64 | 27.44 (28.55) | 10.42 (10.74) | 4.10 (4.43) | 0.41 (0.46) | 45.66 (46.16) |
-| 6 列合成（1,000,000 行） | 64 | 268.08 (286.21) | 604.98 (624.99) | 599.54 (675.59) | 207.48 (211.08) | 1055.11 (1056.53) |
-| 同上 | 256 | 263.69 (267.76) | 604.59 (615.42) | 399.07 (412.07) | 22.19 (22.72) | 1054.36 (1054.38) |
+| jobs.csv（利用者提供、8,275 行） | 64 | 13.93 (16.16) | 7.45 (7.77) | 0.74 (0.77) | 0.14 (0.14) | 26.67 (26.69) |
+| 13 列合成（18,221 行） | 64 | 26.01 (26.10) | 10.52 (11.07) | 4.18 (4.43) | 0.26 (0.29) | 46.14 (46.16) |
+| 6 列合成（1,000,000 行） | 64 | 271.48 (287.27) | 574.90 (615.48) | 572.91 (633.63) | 199.89 (202.30) | 1081.59 (1081.61) |
+| 同上 | 256 | 280.81 (284.84) | 606.90 (609.20) | 418.22 (430.54) | 12.26 (12.70) | 1072.62 (1072.64) |
 
 既定 64 MiB では 100 万行の数値列が保持予算を超えるため、反復時もその列を準備する。
 256 MiB は同じ列を保持できる場合の比較用設定であり、既定値は変更していない。
 この違いがあるため、反復結果を一律に「キャッシュ済み」とは呼ばない。
 
-100 行のページ復号 / JSON 化の中央値は、利用者提供入力が 0.28 / 0.37 ms、
-18,221 行が 0.19 / 0.33 ms、100 万行が約 0.10 / 0.23〜0.26 ms だった。
+100 行のページ復号 / JSON 化の中央値は、利用者提供入力が 0.29 / 0.38 ms、
+18,221 行が 0.19 / 0.31 ms、100 万行が約 0.10〜0.11 / 0.24〜0.25 ms だった。
 これらはクエリ本体と別に測ったネイティブ処理であり、WebKit・ブリッジ転送・画面提示の
 時間ではない。セッションのページ有効性確認も含む UI 全体の応答時間は未計測。
 
-100 万行ではクエリ前の読込時点で約 1,044〜1,047 MiB RSS に達した。既存の正規化配列の
+100 万行ではクエリ前の読込時点で約 1,044〜1,046 MiB RSS に達した。既存の正規化配列の
 割り当ては別の [PR #749](https://github.com/YTommy109/befold/pull/749) が扱う範囲で、
 この計測にその変更は含めていない。本変更が正規化のメモリ増幅を解消したとは扱わず、
 大きなファイルを UI へ接続する際に別途確認する。保持予算とプロセス RSS は異なり、
@@ -182,6 +222,7 @@ RSS には一時領域も含まれる。
 | --- | ---: | --- |
 | 13 列合成 | 6,982,545 | `6eaa4fc04d961da1dc6dfeefebdf40092a3b846819a6d21ad621ac623797c77b` |
 | 6 列合成 | 61,519,004 | `8ce6b0c638f7327b431ade6035c5b03d3de4a26c2d0d088015916befc5f4d941` |
+| 疎な 64 列合成 | 689,452 | `3e89e25db79fac6f4a6cae1af7820d12cb9e00ae41446a1281bbde08b2262609` |
 | 利用者提供入力 | 3,666,505 | `bdc618b6e7c69fc2fbefce48cca343945eebfe91a549fc68d1cca4df333a17d8` |
 
 ### 再現手順
@@ -196,7 +237,8 @@ RSS には一時領域も含まれる。
 python3 scripts/make-large-csv.py
 python3 scripts/make-csv-query-fixture.py
 mkdir -p .tmp/csv-query
-swiftc -parse-as-library -O scripts/benchmark-csv-query.swift \
+swiftc -parse-as-library -swift-version 6 -strict-concurrency=complete -O \
+  scripts/benchmark-csv-query.swift \
   BefoldApp/BefoldKit/Csv*.swift BefoldApp/BefoldKit/NormalizedTextCache.swift \
   BefoldApp/BefoldKit/TextEncoding.swift BefoldApp/BefoldKit/BlockingWork.swift \
   -o .tmp/csv-query/benchmark
@@ -225,3 +267,56 @@ node scripts/check-csv-query-parity.mjs .tmp/csv-query/benchmark \
 正規化、完全な合成/利用者提供入力で、49 回・974,487 セルの意味値が一致した。
 利用者提供入力では自動見出し判定、全件の 357 件一致、複合 146 件、数値 2,177 件と、
 先頭プレビューより後にある並べ替え上位レコードも別に照合した。
+
+### 疎な多列入力の前後比較
+
+<!-- derived-from #資源上限 -->
+<!-- constrained-by ./csv-performance.md#前後比較 -->
+
+64 列の見出しと 100,000 行のデータを持ち、各データ行には先頭の ID だけを書く。
+元ファイルは 689,452 バイトだが、残る 63 列を同時に復号すると合計概算が
+256 MiB を超える。見出しを明示し、列 1〜63 の `isEmpty` を AND で適用する。
+Python の CSV reader で全データ行が ID 一つだけであることを独立に確認したため、
+期待値は 100,000 件、元レコード番号は先頭 1・末尾 100,000 になる。
+
+変更前の `8e2e8ed0` のソースと逐次実装を同じ計測スクリプトで最適化コンパイルし、
+同じ入力・既定 64 MiB 保持キャッシュで交互に 3 回ずつ、毎回別プロセスで実行した。
+各プロセスのクエリは一回。以下は中央値（最大値）であり、所要時間の終点は
+変更前がエラー、変更後が完全な結果で異なる。
+
+| 実装 | 全 3 回の結果 | クエリ ms | プロセス最大 RSS MiB |
+| --- | --- | ---: | ---: |
+| 全列を同時保持（`8e2e8ed0`） | `resourceLimit`、結果なし | 295.63 (296.02) | 124.55 (126.09) |
+| 列ごとに逐次処理 | 100,000 件、先頭/末尾の元レコード番号も一致 | 363.89 (370.54) | 57.09 (58.16) |
+
+逐次処理では多数の小さい列の合計を作業予算へ加算せず、全件結果まで完了した。
+これはこの疎な入力での比較であり、一般的な速度改善率やプロセス RSS の上限を表さない。
+単一の巨大列に対する作業予算は維持する。上の通常入力の表と同様、UI の描画時間は含まない。
+
+現在の実装だけを再現するには、前節で作った実行ファイルへ `--sparse` を渡す。
+このモードは列 0 を除く全列に `isEmpty` を適用し、成功時の完全な件数と元レコード番号、
+失敗時のエラー、両方の時間と RSS を JSON に残す。エラー時の終了コードは 1。
+
+```sh
+python3 scripts/make-csv-query-fixture.py sample/large/query-sparse.csv \
+  --shape sparse --rows 100000 --columns 64
+.tmp/csv-query/benchmark --sparse sample/large/query-sparse.csv \
+  > .tmp/csv-query/sparse-after.json
+```
+
+変更前の比較対象は同じワークツリー内の無視対象へ取り出す。計測スクリプトは現在版を
+共通に使い、入力も再生成せず同じファイルを渡す。
+
+```sh
+mkdir -p .tmp/csv-query/before
+git archive 8e2e8ed0 BefoldApp/BefoldKit | tar -x -C .tmp/csv-query/before
+swiftc -parse-as-library -swift-version 6 -strict-concurrency=complete -O \
+  scripts/benchmark-csv-query.swift \
+  .tmp/csv-query/before/BefoldApp/BefoldKit/Csv*.swift \
+  .tmp/csv-query/before/BefoldApp/BefoldKit/NormalizedTextCache.swift \
+  .tmp/csv-query/before/BefoldApp/BefoldKit/TextEncoding.swift \
+  .tmp/csv-query/before/BefoldApp/BefoldKit/BlockingWork.swift \
+  -o .tmp/csv-query/benchmark-before
+.tmp/csv-query/benchmark-before --sparse sample/large/query-sparse.csv \
+  > .tmp/csv-query/sparse-before.json
+```

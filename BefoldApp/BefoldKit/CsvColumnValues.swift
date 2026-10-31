@@ -18,7 +18,7 @@ struct CsvColumnValues: Sendable {
         }
 
         func check(_ bytes: Int) throws {
-            guard bytes >= 0, bytes <= limit - used else { throw CsvQueryError.resourceLimit }
+            guard bytes >= 0, bytes <= limit - used else { throw CsvQueryError.resourceLimit(.workingMemory) }
         }
 
         mutating func add(_ bytes: Int) throws {

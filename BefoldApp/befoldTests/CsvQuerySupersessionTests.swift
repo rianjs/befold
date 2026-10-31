@@ -78,4 +78,49 @@ struct CsvQuerySupersessionTests {
         #expect(page.queryID == current.queryID)
         #expect(page.rows.map(\.cells) == [["replacement", "4"]])
     }
+
+    @Test("旧要求の遅い失敗後も適用済み結果を保ち、新しい結果を公開できる")
+    func supersededFailurePreservesAppliedResultAndNewerPublication() async throws {
+        let doc = try document("name\na\nb\n")
+        let firstReached = AsyncGate()
+        let firstRelease = AsyncGate()
+        let nextReached = AsyncGate()
+        let nextRelease = AsyncGate()
+        let session = CsvQuerySession(document: doc, beforePublish: { result in
+            if result.totalMatches == 1 {
+                firstReached.open()
+                await firstRelease.wait()
+            } else if result.totalMatches == 0 {
+                nextReached.open()
+                await nextRelease.wait()
+            }
+        })
+        let original = try await session.query(CsvQuery(headerMode: .firstRow))
+        let first = Task {
+            try await session.query(CsvQuery(headerMode: .firstRow, filters: [.equals(column: 0, value: "a")]))
+        }
+        defer {
+            firstRelease.open()
+            nextRelease.open()
+            first.cancel()
+        }
+        try await waitForPublication(firstReached, release: firstRelease)
+        let next = Task {
+            try await session.query(CsvQuery(headerMode: .firstRow, filters: [.equals(column: 0, value: "missing")]))
+        }
+        defer { next.cancel() }
+        try await waitForPublication(nextReached, release: nextRelease)
+        firstRelease.open()
+        await #expect(throws: CancellationError.self) { try await first.value }
+        let retained = try await session.page(original, offset: 0, limit: 10)
+        #expect(retained.rows.map(\.cells) == [["a"], ["b"]])
+
+        nextRelease.open()
+        let current = try await next.value
+        let page = try await session.page(current, offset: 0, limit: 10)
+        #expect(page.queryID == current.queryID)
+        #expect(page.totalMatches == 0)
+        #expect(page.rows.isEmpty)
+        await #expect(throws: CsvQueryError.staleResult) { try await session.page(original, offset: 0, limit: 10) }
+    }
 }

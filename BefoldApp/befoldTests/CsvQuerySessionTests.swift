@@ -57,7 +57,7 @@ struct CsvQuerySessionTests {
         #expect(result.totalMatches == 2)
     }
 
-    @Test("新しいクエリの開始後は古いページ要求を拒否する")
+    @Test("新しいクエリの成功後は古いページ要求を拒否し、cancel は成功済み結果を保つ")
     func rejectsSupersededPages() async throws {
         let document = try await CsvDocument.load(data: Data("name\na\nb\n".utf8))
         let session = CsvQuerySession(document: document)
@@ -72,6 +72,8 @@ struct CsvQuerySessionTests {
         let currentPage = try await session.page(current, offset: 0, limit: 10)
         #expect(currentPage.rows.map(\.cells) == [["b"]])
         await session.cancel()
-        await #expect(throws: CsvQueryError.staleResult) { try await session.page(current, offset: 0, limit: 10) }
+        let retained = try await session.page(current, offset: 0, limit: 10)
+        #expect(retained.queryID == current.queryID)
+        #expect(retained.rows.map(\.cells) == [["b"]])
     }
 }

@@ -46,7 +46,7 @@ struct CsvQueryPageTests {
     func oversizedSingleRowFailsExplicitly() async throws {
         let value = String(repeating: "x", count: CsvQueryLimits.maxFieldBytes)
         let queryResult = try await result(Array(repeating: value, count: 5).joined(separator: ","))
-        #expect(throws: CsvQueryError.resourceLimit) { try queryResult.page(offset: 0, limit: 1) }
+        #expect(throws: CsvQueryError.resourceLimit(.pageRowBytes)) { try queryResult.page(offset: 0, limit: 1) }
         #expect(queryResult.totalMatches == 1)
     }
 
@@ -57,7 +57,7 @@ struct CsvQueryPageTests {
         let source = try CsvDocument(normalizedBytes: Array((header + "\nvalue\n").utf8), delimiter: .comma)
         let queryResult = try await CsvQueryEngine(document: source).execute(CsvQuery(headerMode: .firstRow))
         #expect(queryResult.totalMatches == 1)
-        #expect(throws: CsvQueryError.resourceLimit) { try queryResult.page(offset: 0, limit: 1) }
-        #expect(throws: CsvQueryError.resourceLimit) { try queryResult.page(offset: 1, limit: 1) }
+        #expect(throws: CsvQueryError.resourceLimit(.pageMetadataBytes)) { try queryResult.page(offset: 0, limit: 1) }
+        #expect(throws: CsvQueryError.resourceLimit(.pageMetadataBytes)) { try queryResult.page(offset: 1, limit: 1) }
     }
 }

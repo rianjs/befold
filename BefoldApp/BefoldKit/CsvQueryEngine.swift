@@ -8,6 +8,12 @@ public actor CsvQueryEngine {
         let hasHeader: Bool
     }
 
+    private struct ColumnPlan {
+        let index: Int
+        var filters: [CsvFilter]
+        var sortDirection: CsvSortDirection?
+    }
+
     private let document: CsvDocument
     private let cacheByteLimit: Int
     private let workingByteLimit: Int
@@ -33,15 +39,16 @@ public actor CsvQueryEngine {
     public func execute(_ query: CsvQuery) throws -> CsvQueryResult {
         try Task.checkCancellation()
         try validateLiterals(query.filters)
+        let plans = try planColumns(query)
         let header = try resolveHeader(query.headerMode)
         let firstDataRow = header.hasHeader ? 1 : 0
-        let columns = try prepareColumns(query, hasHeader: header.hasHeader)
-        let filters = try prepareFilters(query.filters, columns: columns)
-        var rowIDs = try matchingRows(firstDataRow: firstDataRow, filters: filters)
-        if let sort = query.sort, let column = columns[sort.column] {
-            try sortRows(&rowIDs, by: column, direction: sort.direction)
+        var rowIDs = try sourceRows(firstDataRow: firstDataRow)
+        var types: [Int: CsvColumnType] = [:]
+        for plan in plans {
+            // 一致がなくても全列の型・述語を検証する。次の列へ渡すのは型と元行番号だけ。
+            types[plan.index] = try apply(plan, to: &rowIDs, hasHeader: header.hasHeader)
         }
-        let metadata = try columnMetadata(header: header, prepared: columns)
+        let metadata = try columnMetadata(header: header, preparedTypes: types)
         try Task.checkCancellation()
         return CsvQueryResult(
             queryID: UUID(), header: header, columns: metadata,
@@ -63,15 +70,19 @@ public actor CsvQueryEngine {
             try Task.checkCancellation()
             switch filter {
             case let .contains(_, value), let .equals(_, value), let .number(_, _, value):
-                guard value.utf8.count <= CsvQueryLimits.maxFieldBytes else { throw CsvQueryError.resourceLimit }
+                guard value.utf8.count <= CsvQueryLimits.maxFieldBytes else {
+                    throw CsvQueryError.resourceLimit(.queryLiteralBytes)
+                }
             case let .oneOf(_, values):
                 var byteCount = 0
                 for (index, value) in values.enumerated() {
                     if index.isMultiple(of: 256) { try Task.checkCancellation() }
                     let count = value.utf8.count
-                    guard count <= CsvQueryLimits.maxFieldBytes else { throw CsvQueryError.resourceLimit }
+                    guard count <= CsvQueryLimits.maxFieldBytes else {
+                        throw CsvQueryError.resourceLimit(.queryLiteralBytes)
+                    }
                     guard count <= CsvQueryLimits.maxPageUTF8Bytes - byteCount else {
-                        throw CsvQueryError.resourceLimit
+                        throw CsvQueryError.resourceLimit(.queryValuesBytes)
                     }
                     byteCount += count
                 }
@@ -80,38 +91,50 @@ public actor CsvQueryEngine {
         }
     }
 
-    private func prepareColumns(_ query: CsvQuery, hasHeader: Bool) throws -> [Int: CsvPreparedColumn] {
-        var indices = Set<Int>()
+    private func planColumns(_ query: CsvQuery) throws -> [ColumnPlan] {
+        var plans: [ColumnPlan] = []
+        var positions: [Int: Int] = [:]
         for (index, filter) in query.filters.enumerated() {
             if index.isMultiple(of: 256) { try Task.checkCancellation() }
-            indices.insert(filter.column)
+            guard (0 ..< document.columnCount).contains(filter.column) else { throw CsvQueryError.invalidColumn }
+            if let position = positions[filter.column] {
+                plans[position].filters.append(filter)
+            } else {
+                positions[filter.column] = plans.count
+                plans.append(ColumnPlan(index: filter.column, filters: [filter]))
+            }
         }
-        if let sort = query.sort { indices.insert(sort.column) }
-        // ソート順に固定し、複数の列があるクエリのキャッシュ保持方針を再現可能にする。
-        let ordered = indices.sorted()
-        for index in ordered {
-            guard (0 ..< document.columnCount).contains(index) else { throw CsvQueryError.invalidColumn }
+        if let sort = query.sort {
+            guard (0 ..< document.columnCount).contains(sort.column) else { throw CsvQueryError.invalidColumn }
+            // フィルターにも使う列は最後へ移し、全述語の適用後に同じ準備済み列でソートする。
+            let plan = positions[sort.column].map { plans.remove(at: $0) }
+                ?? ColumnPlan(index: sort.column, filters: [])
+            plans.append(ColumnPlan(index: plan.index, filters: plan.filters, sortDirection: sort.direction))
         }
-        var prepared: [Int: CsvPreparedColumn] = [:]
-        var remainingBytes = workingByteLimit
-        for index in ordered {
-            try Task.checkCancellation()
-            let column = try column(at: index, hasHeader: hasHeader, maximumEstimatedBytes: remainingBytes)
-            remainingBytes -= column.estimatedByteCount
-            prepared[index] = column
-        }
-        return prepared
+        return plans
     }
 
-    private func column(at index: Int, hasHeader: Bool, maximumEstimatedBytes: Int) throws -> CsvPreparedColumn {
+    /// 列の値・キー・述語をこの呼び出しに閉じ、キャッシュ以外へ値を持ち越さない。
+    private func apply(_ plan: ColumnPlan, to rows: inout [Int], hasHeader: Bool) throws -> CsvColumnType {
+        try Task.checkCancellation()
+        let column = try column(at: plan.index, hasHeader: hasHeader)
+        let filters = try prepareFilters(plan.filters, columnType: column.type)
+        try filterRows(&rows, by: filters, column: column)
+        if let direction = plan.sortDirection { try sortRows(&rows, by: column, direction: direction) }
+        return column.type
+    }
+
+    private func column(at index: Int, hasHeader: Bool) throws -> CsvPreparedColumn {
         let key = ColumnKey(index: index, hasHeader: hasHeader)
         if let cached = cache[key] {
-            guard cached.estimatedByteCount <= maximumEstimatedBytes else { throw CsvQueryError.resourceLimit }
+            guard cached.estimatedByteCount <= workingByteLimit else {
+                throw CsvQueryError.resourceLimit(.workingMemory)
+            }
             return cached
         }
-        let values = try document.column(at: index, maximumEstimatedBytes: maximumEstimatedBytes)
+        let values = try document.column(at: index, maximumEstimatedBytes: workingByteLimit)
         let column = try CsvPreparedColumn(
-            storage: values, firstDataRow: hasHeader ? 1 : 0, maximumEstimatedBytes: maximumEstimatedBytes
+            storage: values, firstDataRow: hasHeader ? 1 : 0, maximumEstimatedBytes: workingByteLimit
         )
         try Task.checkCancellation()
         // 大きすぎる列はこの要求の間だけ使う。描画済み部分へ範囲を狭めることはしない。
@@ -125,23 +148,20 @@ public actor CsvQueryEngine {
         return column
     }
 
-    private func prepareFilters(
-        _ filters: [CsvFilter], columns: [Int: CsvPreparedColumn]
-    ) throws -> [CsvPreparedFilter] {
+    private func prepareFilters(_ filters: [CsvFilter], columnType: CsvColumnType) throws -> [CsvPreparedFilter] {
         var prepared: [CsvPreparedFilter] = []
         for filter in filters {
             try Task.checkCancellation()
-            guard let column = columns[filter.column] else { throw CsvQueryError.invalidColumn }
             switch filter {
-            case let .contains(_, value): prepared.append(.contains(column, value))
-            case let .equals(_, value): prepared.append(.equals(column, value))
-            case let .oneOf(_, values): try prepared.append(.oneOf(column, valueSet(values)))
-            case .isEmpty: prepared.append(.isEmpty(column))
+            case let .contains(_, value): prepared.append(.contains(value))
+            case let .equals(_, value): prepared.append(.equals(value))
+            case let .oneOf(_, values): try prepared.append(.oneOf(valueSet(values)))
+            case .isEmpty: prepared.append(.isEmpty)
             case let .number(_, comparison, value):
                 let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard let key = CsvDecimalKey(trimmed) else { throw CsvQueryError.invalidNumber }
-                guard column.type == .decimal else { throw CsvQueryError.nonNumericColumn }
-                prepared.append(.number(column, comparison, key))
+                guard columnType == .decimal else { throw CsvQueryError.nonNumericColumn }
+                prepared.append(.number(comparison, key))
             }
         }
         return prepared
@@ -156,20 +176,35 @@ public actor CsvQueryEngine {
         return result
     }
 
-    private func matchingRows(firstDataRow: Int, filters: [CsvPreparedFilter]) throws -> [Int] {
+    private func sourceRows(firstDataRow: Int) throws -> [Int] {
         var result: [Int] = []
         for record in firstDataRow ..< document.recordCount {
             if record.isMultiple(of: 256) { try Task.checkCancellation() }
-            if try matchesAll(filters, record: record) { result.append(record) }
+            result.append(record)
         }
         try Task.checkCancellation()
         return result
     }
 
-    private func matchesAll(_ filters: [CsvPreparedFilter], record: Int) throws -> Bool {
+    private func filterRows(_ rows: inout [Int], by filters: [CsvPreparedFilter], column: CsvPreparedColumn) throws {
+        guard !filters.isEmpty else { return }
+        var count = 0
+        for position in rows.indices {
+            if position.isMultiple(of: 256) { try Task.checkCancellation() }
+            let record = rows[position]
+            if try matchesAll(filters, column: column, record: record) {
+                rows[count] = record
+                count += 1
+            }
+        }
+        rows.removeSubrange(count ..< rows.count)
+        try Task.checkCancellation()
+    }
+
+    private func matchesAll(_ filters: [CsvPreparedFilter], column: CsvPreparedColumn, record: Int) throws -> Bool {
         for (index, filter) in filters.enumerated() {
             if index % 256 == 255 { try Task.checkCancellation() }
-            if !filter.matches(record: record) { return false }
+            if !filter.matches(column: column, record: record) { return false }
         }
         return true
     }
@@ -187,14 +222,14 @@ public actor CsvQueryEngine {
     }
 
     private func columnMetadata(
-        header: CsvHeaderDecision, prepared: [Int: CsvPreparedColumn]
+        header: CsvHeaderDecision, preparedTypes: [Int: CsvColumnType]
     ) throws -> [CsvColumn] {
         let labels = header.hasHeader ? try document.row(at: 0) : []
         var columns: [CsvColumn] = []
         for index in 0 ..< document.columnCount {
             if index.isMultiple(of: 256) { try Task.checkCancellation() }
             let label = index < labels.count ? labels[index] : ""
-            let type = prepared[index]?.type ?? cache[ColumnKey(index: index, hasHeader: header.hasHeader)]?.type
+            let type = preparedTypes[index] ?? cache[ColumnKey(index: index, hasHeader: header.hasHeader)]?.type
             columns.append(CsvColumn(
                 index: index,
                 name: label.isEmpty ? String(index + 1) : label,
