@@ -29,14 +29,16 @@ public struct CsvQueryResult: Sendable {
         var rows: [CsvResultRow] = []
         rows.reserveCapacity(count)
         var byteCount = columns.reduce(0) { $0 + $1.name.utf8.count }
-        guard byteCount <= CsvQueryLimits.maxPageUTF8Bytes else { throw CsvQueryError.resourceLimit }
+        guard byteCount <= CsvQueryLimits.maxPageUTF8Bytes else {
+            throw CsvQueryError.resourceLimit(.pageMetadataBytes)
+        }
         for index in 0 ..< count {
             try Task.checkCancellation()
             let sourceRecord = rowIDs[offset + index]
             let cells = try document.row(at: sourceRecord)
             let rowBytes = cells.reduce(0) { $0 + $1.utf8.count }
             if rowBytes > CsvQueryLimits.maxPageUTF8Bytes - byteCount {
-                guard !rows.isEmpty else { throw CsvQueryError.resourceLimit }
+                guard !rows.isEmpty else { throw CsvQueryError.resourceLimit(.pageRowBytes) }
                 break
             }
             byteCount += rowBytes

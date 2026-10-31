@@ -7,7 +7,7 @@ enum CsvCellDecoder: Sendable {
         _ range: Range<Int>, in bytes: [UInt8],
         checkCancellation: @escaping @Sendable () throws -> Void = { try Task.checkCancellation() }
     ) throws -> String {
-        guard range.count <= CsvQueryLimits.maxFieldBytes else { throw CsvQueryError.resourceLimit }
+        guard range.count <= CsvQueryLimits.maxFieldBytes else { throw CsvQueryError.resourceLimit(.fieldBytes) }
         var checkpoint = CsvRecordIndex.Checkpoint(start: range.lowerBound, checkCancellation: checkCancellation)
         var cursor = range.lowerBound
         while cursor < range.upperBound {

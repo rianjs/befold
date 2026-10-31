@@ -13,6 +13,8 @@ struct CsvQueryBenchmark {
             let arguments = Array(CommandLine.arguments.dropFirst())
             if let mode = arguments.first, mode.hasPrefix("--dump-") {
                 try await dump(arguments)
+            } else if arguments.first == "--sparse" {
+                try await sparseBenchmark(arguments)
             } else {
                 try await benchmark(arguments)
             }
@@ -43,15 +45,60 @@ struct CsvQueryBenchmark {
         emit(["recordCount": document.recordCount, "columnCount": document.columnCount, "rows": rows])
     }
 
+    private static func sparseBenchmark(_ arguments: [String]) async throws {
+        let positional = arguments.filter { !$0.hasPrefix("--") }
+        guard positional.count == 1 else { throw UsageError.invalidArguments }
+        let cacheMiB = try cacheMiB(arguments)
+        let url = URL(fileURLWithPath: positional[0])
+        let fingerprint = try fingerprint(url)
+        let loadStarted = now()
+        let document = try await CsvDocument.load(contentsOf: url, delimiter: .comma)
+        let loadMs = now() - loadStarted
+        guard document.columnCount > 1 else { throw UsageError.invalidArguments }
+        let session = CsvQuerySession(document: document, cacheByteLimit: cacheMiB * 1024 * 1024)
+        let filters = (1 ..< document.columnCount).map { CsvFilter.isEmpty(column: $0) }
+        var output: [String: Any] = [
+            "mode": "sparse", "file": url.lastPathComponent, "input": fingerprint,
+            "os": ProcessInfo.processInfo.operatingSystemVersionString,
+            "cacheByteLimit": cacheMiB * 1024 * 1024, "recordsIncludingHeader": document.recordCount,
+            "columnCount": document.columnCount, "filterCount": filters.count,
+            "loadMs": loadMs, "loadRSSMiB": residentMiB(),
+            "measurement": "one native isEmpty query over every column after column zero; no WebKit or bridge",
+        ]
+        let started = now()
+        do {
+            let result = try await session.query(CsvQuery(headerMode: .firstRow, filters: filters))
+            output["queryMs"] = now() - started
+            output["outcome"] = "success"
+            output["totalDataRows"] = result.totalDataRows
+            output["totalMatches"] = result.totalMatches
+            output["allDataRowsMatched"] = result.totalMatches == document.recordCount - 1
+            output["firstSourceRecords"] = try result.page(offset: 0, limit: 3).rows.map(\.sourceRecord)
+            if result.totalMatches > 0 {
+                output["lastSourceRecord"] = try result.page(offset: result.totalMatches - 1, limit: 1)
+                    .rows.first?.sourceRecord
+            }
+        } catch {
+            output["queryMs"] = now() - started
+            output["outcome"] = "error"
+            output["error"] = String(describing: error)
+            output["finalRSSMiB"] = residentMiB()
+            output["peakRSSMiB"] = peakMiB()
+            emit(output)
+            exit(1)
+        }
+        output["finalRSSMiB"] = residentMiB()
+        output["peakRSSMiB"] = peakMiB()
+        emit(output)
+    }
+
     private static func benchmark(_ arguments: [String]) async throws {
         let positional = arguments.filter { !$0.hasPrefix("--") }
         guard (5 ... 6).contains(positional.count),
               let numericColumn = Int(positional[1]), let textColumn = Int(positional[2])
         else { throw UsageError.invalidArguments }
         let headerMode = try header(positional.count == 6 ? positional[5] : "automatic")
-        let cacheMiB = arguments.first { $0.hasPrefix("--cache-mib=") }
-            .flatMap { Int($0.dropFirst("--cache-mib=".count)) } ?? 64
-        guard (0 ... 1024).contains(cacheMiB) else { throw UsageError.invalidArguments }
+        let cacheMiB = try cacheMiB(arguments)
         let url = URL(fileURLWithPath: positional[0])
         let delimiter: CsvDelimiter = url.pathExtension == "tsv" ? .tab : .comma
         let fingerprint = try fingerprint(url)
@@ -111,6 +158,13 @@ struct CsvQueryBenchmark {
                 .rows.first?.sourceRecord
         }
         emit(result)
+    }
+
+    private static func cacheMiB(_ arguments: [String]) throws -> Int {
+        let value = arguments.first { $0.hasPrefix("--cache-mib=") }
+            .flatMap { Int($0.dropFirst("--cache-mib=".count)) } ?? 64
+        guard (0 ... 1024).contains(value) else { throw UsageError.invalidArguments }
+        return value
     }
 
     private static func measuredQuery(
@@ -175,7 +229,8 @@ struct CsvQueryBenchmark {
         case invalidArguments
         var description: String {
             "Usage: benchmark-csv-query FILE NUMERIC_COLUMN TEXT_COLUMN TEXT_VALUE CUTOFF "
-                + "[automatic|firstRow|none] [--strict] [--cache-mib=N]; or --dump-raw|--dump-normalized FILE"
+                + "[automatic|firstRow|none] [--strict] [--cache-mib=N]; or --dump-raw|--dump-normalized FILE; "
+                + "or --sparse FILE [--cache-mib=N]"
         }
     }
 }

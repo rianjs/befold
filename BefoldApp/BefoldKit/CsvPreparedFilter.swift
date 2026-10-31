@@ -1,18 +1,19 @@
 /// 入力の検証と数値リテラルの解析を済ませた述語。レコードごとに再解析しない。
+/// 列の値は保持せず、評価中の一列だけを呼び出し元から受け取る。
 enum CsvPreparedFilter: Sendable {
-    case contains(CsvPreparedColumn, String)
-    case equals(CsvPreparedColumn, String)
-    case oneOf(CsvPreparedColumn, Set<String>)
-    case isEmpty(CsvPreparedColumn)
-    case number(CsvPreparedColumn, CsvNumberComparison, CsvDecimalKey)
+    case contains(String)
+    case equals(String)
+    case oneOf(Set<String>)
+    case isEmpty
+    case number(CsvNumberComparison, CsvDecimalKey)
 
-    func matches(record: Int) -> Bool {
+    func matches(column: CsvPreparedColumn, record: Int) -> Bool {
         switch self {
-        case let .contains(column, value): value.isEmpty || column.values[record].contains(value)
-        case let .equals(column, value): column.values[record] == value
-        case let .oneOf(column, values): values.contains(column.values[record])
-        case let .isEmpty(column): column.values[record].isEmpty
-        case let .number(column, comparison, value):
+        case let .contains(value): value.isEmpty || column.values[record].contains(value)
+        case let .equals(value): column.values[record] == value
+        case let .oneOf(values): values.contains(column.values[record])
+        case .isEmpty: column.values[record].isEmpty
+        case let .number(comparison, value):
             column.decimals[record].map { Self.compare($0, comparison, value) } ?? false
         }
     }

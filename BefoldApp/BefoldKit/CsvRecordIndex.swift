@@ -17,9 +17,9 @@ struct CsvRecordIndex: Sendable {
         var maximum = 0
         while let field = try scanner.next() {
             columns += 1
-            guard columns <= maximumColumns else { throw CsvQueryError.resourceLimit }
+            guard columns <= maximumColumns else { throw CsvQueryError.resourceLimit(.columnCount) }
             if field.endsRecord {
-                guard starts.count <= maximumRecords else { throw CsvQueryError.resourceLimit }
+                guard starts.count <= maximumRecords else { throw CsvQueryError.resourceLimit(.recordCount) }
                 starts.append(scanner.position)
                 maximum = max(maximum, columns)
                 columns = 0

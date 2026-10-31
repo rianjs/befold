@@ -183,6 +183,32 @@ struct CsvQueryEngineTests {
         }
     }
 
+    @Test("一致ゼロでも後続列の数値型を検証し、ソート列への延期でも見逃さない", arguments: [false, true])
+    func validatesLaterNumericColumnAfterNoMatches(_ sortFilteredColumn: Bool) async throws {
+        let engine = try CsvQueryEngine(document: document("name,n\na,2\nb,text\n"))
+        let query = CsvQuery(
+            headerMode: .firstRow,
+            filters: [
+                .equals(column: 0, value: "missing"),
+                .number(column: 1, comparison: .equal, value: "2"),
+            ],
+            sort: sortFilteredColumn ? CsvSort(column: 1) : nil
+        )
+        await #expect(throws: CsvQueryError.nonNumericColumn) { try await engine.execute(query) }
+    }
+
+    @Test("前の列で絞り込んでも列型は除外行を含むファイル全体から判断する")
+    func filteringDoesNotNarrowTypeInference() async throws {
+        let engine = try CsvQueryEngine(document: document("name,n\nkeep,2\ndrop,text\n"))
+        let query = CsvQuery(
+            headerMode: .firstRow,
+            filters: [.equals(column: 0, value: "keep")], sort: CsvSort(column: 1)
+        )
+        let result = try await engine.execute(query)
+        #expect(result.rowIDs == [1])
+        #expect(result.columns[1].type == .text)
+    }
+
     @Test("列キャッシュを保持できない予算でも全ファイルの結果は同じ")
     func oversizedColumnsUseCompleteUncachedEvaluation() async throws {
         let source = try document("name,n\na,2\nb,3\nc,1\n")

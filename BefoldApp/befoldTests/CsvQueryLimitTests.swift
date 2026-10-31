@@ -19,7 +19,7 @@ struct CsvQueryLimitTests {
             .number(column: 0, comparison: .equal, value: value), .oneOf(column: 0, values: [value]),
         ]
         for filter in filters {
-            await #expect(throws: CsvQueryError.resourceLimit) {
+            await #expect(throws: CsvQueryError.resourceLimit(.queryLiteralBytes)) {
                 try await queryEngine.execute(CsvQuery(headerMode: .firstRow, filters: [filter]))
             }
         }
@@ -30,7 +30,7 @@ struct CsvQueryLimitTests {
         let queryEngine = try engine()
         let value = String(repeating: "x", count: CsvQueryLimits.maxFieldBytes)
         let values = Array(repeating: value, count: CsvQueryLimits.maxPageUTF8Bytes / value.utf8.count + 1)
-        await #expect(throws: CsvQueryError.resourceLimit) {
+        await #expect(throws: CsvQueryError.resourceLimit(.queryValuesBytes)) {
             try await queryEngine.execute(CsvQuery(headerMode: .firstRow, filters: [
                 .oneOf(column: 0, values: values),
             ]))
