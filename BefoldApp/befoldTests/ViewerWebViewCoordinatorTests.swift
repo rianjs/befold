@@ -129,7 +129,8 @@ struct ViewerWebViewCoordinatorTests {
         #expect(names.contains(ViewerBridgeMessage.zoomChanged.rawValue))
         #expect(names.contains(ViewerBridgeMessage.findOptionsChanged.rawValue))
         #expect(names.contains(ViewerBridgeMessage.jumpLevelsChanged.rawValue))
-        #expect(names.count == 7)
+        #expect(names.contains(ViewerBridgeMessage.csvQueryChanged.rawValue))
+        #expect(names.count == 8)
     }
 
     @Test("allowsInteractiveBridging: false では referenceActivated/loadMoreLines を登録しない(多層防御)")

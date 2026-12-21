@@ -3,6 +3,7 @@
 
 import { buildLineNumberRows, codeChunkInnerHtml } from './code-html.js';
 import { csvRowsHtml, csvSourceInnerHtml, parseCsv } from './csv-html.js';
+import { installCsvQuery } from './csv-query.js';
 import { installCsvResize } from './csv-resize.js';
 import { _mmdChunkTail, _mmdCsvColumns } from './document-state.js';
 import { markdownRenderer } from './markdown.js';
@@ -66,6 +67,7 @@ function appendCsvChunk(diagramWrap: HTMLElement, text: string, lang?: string): 
   for (var r2 = firstNew; r2 < tbody.rows.length; r2++) {
     _walkTextNodes(tbody.rows[r2]!, false);
   }
+  installCsvQuery(table);
   installCsvResize(table);
   return true;
 }

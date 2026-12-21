@@ -7,6 +7,7 @@ import { renderCodeHtml } from './code-html.js';
 import type { CsvColumnFormat } from './csv-columns.js';
 import { buildCsvDiffTable } from './csv-diff.js';
 import { buildCsvTable, renderCsvSourceHtml } from './csv-html.js';
+import { csvBaseFormats, recordCsvBaseFormats } from './csv-query.js';
 import { renderDiffHtml } from './diff-html.js';
 import { escapeHtml, imageDataURI, svgDataURI } from './encoding.js';
 import { buildMarkdownDiffHtml } from './markdown-diff.js';
@@ -198,7 +199,8 @@ function _renderCsv(
   // 通常の Markdown テーブルは markdown-body のみを付与するため影響しない。
   diagramWrap.classList.add('markdown-body', 'csv-body');
   var diffTable = _renderedDiff((diff) => buildCsvDiffTable(diff, lang || ','));
-  var table = diffTable ?? buildCsvTable(content, lang || ',');
+  var table = diffTable ?? buildCsvTable(content, lang || ',', csvBaseFormats());
+  if (!diffTable) recordCsvBaseFormats(table.formats);
   diagramWrap.innerHTML = table.html;
   var element = diagramWrap.querySelector('table');
   if (element) {

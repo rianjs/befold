@@ -17,6 +17,8 @@ struct RenderedStateMirror: Equatable {
     var filePath: URL?
     /// 直近に描画した文書の ID(ホストが渡す。リネームでは変わらない)。
     var documentID: Int?
+    /// 直近に描画した CSV/TSV の並べ替え・絞り込みと件数。
+    var csvStatus: CsvTableStatus?
     var showLineNumbers: Bool?
     var isSourceMode: Bool?
     /// 最後に描いた切り詰め状態と表示行数

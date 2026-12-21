@@ -2,9 +2,10 @@
 // 描く前に各状態の持ち主へ書き込む(TASK-946.3)。以前は setViewMode / setLineNumbers /
 // setDiff などを render の直前に個別に送っていた。
 
+import { adoptCsvStatus } from './csv-query.js';
 import { _mmdDocID } from './doc-id.js';
 import { _mmdScroll } from './scroll.js';
-import { _mmdApplyTruncation } from './truncation.js';
+import { _mmdApplyTruncation, _mmdApplyCsvStatus } from './truncation.js';
 import { _mmdViewOptions } from './view-options.js';
 
 // options が無い呼び出しは内部再描画(_mmdRerenderCurrent)で、いまの状態のまま描く。
@@ -24,6 +25,8 @@ function adoptRenderOptions(
     _mmdApplyTruncation(options.truncation, true);
     // 省かれた docID は「文書なし」(null)。予告なし(undefined)は内部再描画だけの扱い。
     _mmdDocID.setPending(options.docID ?? null);
+    adoptCsvStatus(options.csv ?? null, options.docID ?? null);
+    _mmdApplyCsvStatus();
     if (typeof options.restoreScroll === 'number') {
       _mmdScroll.setRestore(options.restoreScroll);
     }

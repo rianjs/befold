@@ -1118,6 +1118,103 @@ body {
   min-width: 0;
 }
 
+/* 見出しの並べ替え・絞り込み。幅は常に確保し、指したときに現れても列が動かないようにする。 */
+#diagram-wrap.csv-body th.csv-sortable {
+  cursor: pointer;
+}
+
+.csv-query-controls {
+  display: inline-flex;
+  gap: 1px;
+  margin-left: 4px;
+  vertical-align: -2px;
+}
+
+.csv-query-button {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  color: var(--btn-fg);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.csv-query-button::before {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 0 auto;
+  background: currentColor;
+  -webkit-mask: var(--csv-icon) center / contain no-repeat;
+  mask: var(--csv-icon) center / contain no-repeat;
+}
+
+.csv-sort-button {
+  --csv-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 1.5 8.5 7h-7z'/%3E%3C/svg%3E");
+}
+
+.csv-filter-button {
+  --csv-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M.5 1h9L6 5.2V9L4 8V5.2z'/%3E%3C/svg%3E");
+}
+
+th[aria-sort='descending'] .csv-sort-button::before {
+  transform: rotate(180deg);
+}
+
+th.csv-sortable:hover .csv-query-button {
+  opacity: 0.5;
+}
+
+.csv-query-button:hover,
+.csv-query-button:focus-visible,
+th[aria-sort] .csv-sort-button,
+.csv-filter-button[aria-pressed='true'],
+th.csv-sortable:hover .csv-query-button:hover,
+th[aria-sort]:hover .csv-sort-button,
+th.csv-sortable:hover .csv-filter-button[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.csv-query-button:hover {
+  background: var(--btn-hover-bg);
+}
+
+th[aria-sort] .csv-sort-button,
+.csv-filter-button[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.csv-filter-popover {
+  position: fixed;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px var(--panel-shadow);
+  color: var(--fg);
+  font-size: 13px;
+}
+
+.csv-filter-popover input {
+  width: 180px;
+  padding: 3px 6px;
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+}
+
 #diagram-wrap.csv-body .csv-resize-handle {
   position: absolute;
   right: 0;
@@ -1314,6 +1411,8 @@ pre .befold-link-dead {
   /* 画面に重ねるだけの UI は紙に出さない */
   .mmd-bar,
   .mmd-truncated-banner,
+  .csv-query-controls,
+  .csv-filter-popover,
   .diagram-zoom-controls {
     display: none !important;
   }

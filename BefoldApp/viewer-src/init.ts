@@ -4,6 +4,7 @@
 
 import { _mmdInitBarModeSwitch } from './bar-mode.js';
 import { onColorSchemeChange } from './color-scheme.js';
+import { _mmdInitCsvQuery } from './csv-query.js';
 import { _mmdFind, _mmdInitFind } from './find.js';
 import { _mmdInitCodeFont, _mmdInitFontSize } from './fonts.js';
 import {
@@ -39,6 +40,7 @@ function _mmdInit(): void {
   _mmdInitColorScheme();
   _mmdFind.initControls();
   _mmdInitLoadMore();
+  _mmdInitCsvQuery();
   _mmdInitZoom();
   _mmdInitFontSize();
   _mmdInitCodeFont();

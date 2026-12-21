@@ -58,10 +58,13 @@ public struct TruncationState: Equatable, Sendable {
 public struct RenderDocument: Equatable, Sendable {
     public let url: URL?
     public let documentID: Int?
+    /// CSV/TSV に当てた並べ替え・絞り込みと件数。元の表のままなら nil。
+    public let csvStatus: CsvTableStatus?
 
-    public init(url: URL?, documentID: Int?) {
+    public init(url: URL?, documentID: Int?, csvStatus: CsvTableStatus? = nil) {
         self.url = url
         self.documentID = documentID
+        self.csvStatus = csvStatus
     }
 }
 
@@ -75,6 +78,7 @@ struct RenderRequest: Equatable {
     let fileType: FileType
     let filePath: URL?
     let documentID: Int?
+    var csvStatus: CsvTableStatus?
     let isSourceMode: Bool
     let showLineNumbers: Bool
     let truncation: TruncationState

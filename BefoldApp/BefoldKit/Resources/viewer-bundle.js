@@ -14141,6 +14141,7 @@
     ZOOM_MAX: () => ZOOM_MAX,
     ZOOM_MIN: () => ZOOM_MIN,
     ZOOM_STEP: () => ZOOM_STEP,
+    _MSG_CSV_QUERY_CHANGED: () => _MSG_CSV_QUERY_CHANGED,
     _MSG_FIND_OPTIONS_CHANGED: () => _MSG_FIND_OPTIONS_CHANGED,
     _MSG_JUMP_LEVELS_CHANGED: () => _MSG_JUMP_LEVELS_CHANGED,
     _MSG_LOAD_MORE_LINES: () => _MSG_LOAD_MORE_LINES,
@@ -14149,6 +14150,7 @@
     _MSG_RESOLVE_REFERENCES: () => _MSG_RESOLVE_REFERENCES,
     _MSG_ZOOM_CHANGED: () => _MSG_ZOOM_CHANGED,
     _annotatePathRefs: () => _annotatePathRefs,
+    _mmdApplyCsvStatus: () => _mmdApplyCsvStatus,
     _mmdApplyDiagramZoom: () => _mmdApplyDiagramZoom,
     _mmdApplyJumpAvailability: () => _mmdApplyJumpAvailability,
     _mmdApplyResolvedReferences: () => _mmdApplyResolvedReferences,
@@ -14157,6 +14159,7 @@
     _mmdBarNextIfOpen: () => _mmdBarNextIfOpen,
     _mmdBarPrevIfOpen: () => _mmdBarPrevIfOpen,
     _mmdBuildDiagramControls: () => _mmdBuildDiagramControls,
+    _mmdCanPostMessage: () => _mmdCanPostMessage,
     _mmdChunkTail: () => _mmdChunkTail,
     _mmdCloseFind: () => _mmdCloseFind,
     _mmdCsvColumns: () => _mmdCsvColumns,
@@ -14173,6 +14176,7 @@
     _mmdInitBarModeSwitch: () => _mmdInitBarModeSwitch,
     _mmdInitCodeFont: () => _mmdInitCodeFont,
     _mmdInitCsvNumberFormat: () => _mmdInitCsvNumberFormat,
+    _mmdInitCsvQuery: () => _mmdInitCsvQuery,
     _mmdInitFind: () => _mmdInitFind,
     _mmdInitFontSize: () => _mmdInitFontSize,
     _mmdInitHeadingLevels: () => _mmdInitHeadingLevels,
@@ -14224,6 +14228,7 @@
     _renderXslt: () => _renderXslt,
     _sourceLanguage: () => _sourceLanguage,
     _walkTextNodes: () => _walkTextNodes,
+    adoptCsvStatus: () => adoptCsvStatus,
     analyzeCsvColumnDecisions: () => analyzeCsvColumnDecisions,
     analyzeCsvColumns: () => analyzeCsvColumns,
     appendChunk: () => appendChunk,
@@ -14239,12 +14244,16 @@
     claimBar: () => claimBar,
     clampZoom: () => clampZoom,
     classifyCsvColumn: () => classifyCsvColumn,
+    closeCsvFilter: () => closeCsvFilter,
     closeCurrentBar: () => closeCurrentBar,
     codeChunkInnerHtml: () => codeChunkInnerHtml,
     collectChangeBlocks: () => collectChangeBlocks,
     collectFunctionDefinitions: () => collectFunctionDefinitions,
     collectHeadings: () => collectHeadings,
+    csvBaseFormats: () => csvBaseFormats,
     csvCellHtml: () => csvCellHtml,
+    csvFilterColumn: () => csvFilterColumn,
+    csvFilterStatusText: () => csvFilterStatusText,
     csvHeaderLooksLikeCode: () => csvHeaderLooksLikeCode,
     csvHeaderTokens: () => csvHeaderTokens,
     csvRecordLineRanges: () => csvRecordLineRanges,
@@ -14254,6 +14263,7 @@
     diagramScrollHeight: () => diagramScrollHeight,
     diffMarkerGlyph: () => diffMarkerGlyph,
     escapeHtml: () => escapeHtml,
+    finishCsvQuery: () => finishCsvQuery,
     formatCsvNumber: () => formatCsvNumber,
     formatNavigationCount: () => formatNavigationCount,
     functionDefinitionJumpProvider: () => functionDefinitionJumpProvider,
@@ -14267,6 +14277,7 @@
     imageDataURI: () => imageDataURI,
     imageFitSize: () => imageFitSize,
     indentColumns: () => indentColumns,
+    installCsvQuery: () => installCsvQuery,
     isBarOpen: () => isBarOpen,
     isFindInputFocused: () => isFindInputFocused,
     isHostFeatureEnabled: () => isHostFeatureEnabled,
@@ -14285,6 +14296,7 @@
     moveCurrentHighlight: () => moveCurrentHighlight,
     nextMatchIndex: () => nextMatchIndex,
     onColorSchemeChange: () => onColorSchemeChange,
+    openCsvFilter: () => openCsvFilter,
     orderDiffUnits: () => orderDiffUnits,
     ownsEnterKey: () => ownsEnterKey,
     pageScrollStep: () => pageScrollStep,
@@ -14294,6 +14306,7 @@
     parseUnifiedDiff: () => parseUnifiedDiff,
     prefersDark: () => prefersDark,
     prevMatchIndex: () => prevMatchIndex,
+    recordCsvBaseFormats: () => recordCsvBaseFormats,
     reflowSpanBalancedLines: () => reflowSpanBalancedLines,
     registerBar: () => registerBar,
     releaseBar: () => releaseBar,
@@ -14392,12 +14405,16 @@
   var _MSG_JUMP_LEVELS_CHANGED = "jumpLevelsChanged";
   var _MSG_LOAD_MORE_LINES = "loadMoreLines";
   var _MSG_RESOLVE_REFERENCES = "resolveReferences";
+  var _MSG_CSV_QUERY_CHANGED = "csvQueryChanged";
   function _mmdPostMessage(name, payload) {
     if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers[name]) {
       window.webkit.messageHandlers[name].postMessage(payload);
       return true;
     }
     return false;
+  }
+  function _mmdCanPostMessage(name) {
+    return Boolean(window.webkit?.messageHandlers?.[name]);
   }
   function isHostFeatureEnabled(hostFeatures, key) {
     if (!hostFeatures) {
@@ -14662,11 +14679,11 @@
     });
     return { nodes, starts, text: text3 };
   }
-  function buildFindRegExp(query2, options) {
-    if (!query2) {
+  function buildFindRegExp(query3, options) {
+    if (!query3) {
       return null;
     }
-    var source = options.useRegex ? query2 : query2.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    var source = options.useRegex ? query3 : query3.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
     if (options.wholeWord) {
       source = "\\b(?:" + source + ")\\b";
     }
@@ -14852,10 +14869,10 @@
     }
     return el;
   }
-  function renderFindCount(query2, currentIndex, total, truncated) {
+  function renderFindCount(query3, currentIndex, total, truncated) {
     var countEl = document.getElementById("mmd-find-count");
     var input = findInputElement();
-    if (query2.length === 0 || input.classList.contains("mmd-find-error")) {
+    if (query3.length === 0 || input.classList.contains("mmd-find-error")) {
       countEl.textContent = "";
     } else {
       var strings = window._mmdFindStrings || {};
@@ -14951,10 +14968,10 @@
     CSS.highlights.set("mmd-find-match-current", highlight);
     scrollFindRange(current);
   }
-  function searchDocument(query2, options) {
-    var regex = buildFindRegExp(query2, options);
-    findInputElement().classList.toggle("mmd-find-error", query2.length > 0 && regex === null);
-    return regex ? walk(document.getElementById("diagram-wrap"), regex, options.useRegex ? 0 : query2.length) : [];
+  function searchDocument(query3, options) {
+    var regex = buildFindRegExp(query3, options);
+    findInputElement().classList.toggle("mmd-find-error", query3.length > 0 && regex === null);
+    return regex ? walk(document.getElementById("diagram-wrap"), regex, options.useRegex ? 0 : query3.length) : [];
   }
   function scrollFindRange(match2) {
     var range = document.createRange();
@@ -16614,9 +16631,9 @@
     html2 += "</tbody></table>";
     return html2;
   }
-  function buildCsvTable(content, delimiter2) {
+  function buildCsvTable(content, delimiter2, knownFormats) {
     var rows = parseCsv(content, delimiter2);
-    var formats = analyzeCsvColumns(rows);
+    var formats = knownFormats ?? analyzeCsvColumns(rows);
     return { html: buildTableHtml(rows, formats), formats };
   }
   var CSV_COL_COUNT = 8;
@@ -17113,7 +17130,7 @@
     const originalDocument = document2;
     const currentScript = originalDocument.currentScript;
     window2.DocumentFragment;
-    const HTMLTemplateElement = window2.HTMLTemplateElement, Node = window2.Node, Element2 = window2.Element, NodeFilter = window2.NodeFilter, _window$NamedNodeMap = window2.NamedNodeMap;
+    const HTMLTemplateElement = window2.HTMLTemplateElement, Node2 = window2.Node, Element2 = window2.Element, NodeFilter = window2.NodeFilter, _window$NamedNodeMap = window2.NamedNodeMap;
     _window$NamedNodeMap === void 0 ? window2.NamedNodeMap || window2.MozNamedAttrMap : _window$NamedNodeMap;
     window2.HTMLFormElement;
     const DOMParser2 = window2.DOMParser, trustedTypes = window2.trustedTypes;
@@ -17125,8 +17142,8 @@
     const getParentNode = lookupGetter(ElementPrototype, "parentNode");
     const getShadowRoot = lookupGetter(ElementPrototype, "shadowRoot");
     const getAttributes = lookupGetter(ElementPrototype, "attributes");
-    const getNodeType = Node && Node.prototype ? lookupGetter(Node.prototype, "nodeType") : null;
-    const getNodeName = Node && Node.prototype ? lookupGetter(Node.prototype, "nodeName") : null;
+    const getNodeType = Node2 && Node2.prototype ? lookupGetter(Node2.prototype, "nodeType") : null;
+    const getNodeName = Node2 && Node2.prototype ? lookupGetter(Node2.prototype, "nodeName") : null;
     if (typeof HTMLTemplateElement === "function") {
       const template = document2.createElement("template");
       if (template.content && template.content.ownerDocument) {
@@ -24024,6 +24041,281 @@
     return sanitizeRenderedHtml(purify, html2);
   }
 
+  // viewer-src/csv-filter-popover.ts
+  var CSV_CONDITIONS = [
+    ["contains", "contains"],
+    ["notContains", "does not contain"],
+    ["equals", "equals"],
+    ["notEquals", "does not equal"],
+    ["greater", "greater than"],
+    ["greaterOrEqual", "at least"],
+    ["less", "less than"],
+    ["lessOrEqual", "at most"],
+    ["blank", "is empty"],
+    ["notBlank", "is not empty"]
+  ];
+  var WITHOUT_VALUE = /* @__PURE__ */ new Set(["blank", "notBlank"]);
+  var TYPING_DELAY_MS = 200;
+  var EDGE_MARGIN = 8;
+  var openColumn = null;
+  var dismiss;
+  function csvFilterColumn() {
+    return openColumn;
+  }
+  function closeCsvFilter() {
+    dismiss?.();
+  }
+  function makeConditionMenu(selected) {
+    var strings = window._mmdUIStrings;
+    var menu = document.createElement("select");
+    menu.setAttribute("aria-label", strings?.csvFilterCondition || "Condition");
+    for (var [value, fallback] of CSV_CONDITIONS) {
+      menu.add(new Option(strings?.csvConditions?.[value] || fallback, value));
+    }
+    menu.value = selected;
+    return menu;
+  }
+  function makeValueInput(value) {
+    var input = document.createElement("input");
+    input.type = "text";
+    input.value = value;
+    input.placeholder = window._mmdUIStrings?.csvFilterValue || "Value";
+    input.setAttribute("aria-label", input.placeholder);
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    return input;
+  }
+  function place(panel, anchor) {
+    var rect = anchor.getBoundingClientRect();
+    var maxLeft = window.innerWidth - panel.offsetWidth - EDGE_MARGIN;
+    var maxTop = window.innerHeight - panel.offsetHeight - EDGE_MARGIN;
+    panel.style.left = Math.max(EDGE_MARGIN, Math.min(rect.left, maxLeft)) + "px";
+    panel.style.top = Math.max(EDGE_MARGIN, Math.min(rect.bottom + 4, maxTop)) + "px";
+  }
+  function openCsvFilter(request) {
+    closeCsvFilter();
+    var strings = window._mmdUIStrings;
+    var panel = document.createElement("div");
+    panel.className = "csv-filter-popover";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute(
+      "aria-label",
+      (strings?.csvFilter || "Filter {column}").replace("{column}", () => request.name)
+    );
+    var menu = makeConditionMenu(request.current?.condition ?? "contains");
+    var input = makeValueInput(request.current?.value ?? "");
+    var clear = document.createElement("button");
+    clear.type = "button";
+    clear.textContent = strings?.csvClearFilter || "Clear";
+    panel.append(menu, input, clear);
+    document.body.append(panel);
+    var timer;
+    function apply2() {
+      clearTimeout(timer);
+      var ignoresValue = WITHOUT_VALUE.has(menu.value);
+      input.hidden = ignoresValue;
+      var value = ignoresValue ? "" : input.value;
+      request.onChange(menu.value, value, ignoresValue || value.trim() !== "");
+    }
+    function applySoon() {
+      clearTimeout(timer);
+      timer = setTimeout(apply2, TYPING_DELAY_MS);
+    }
+    function onPointerDown(event) {
+      var target = event.target;
+      if (target instanceof Element && target.closest(".csv-filter-button")) return;
+      if (!(target instanceof Node) || !panel.contains(target)) close();
+    }
+    function close() {
+      apply2();
+      dismiss?.();
+    }
+    dismiss = () => {
+      clearTimeout(timer);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      panel.remove();
+      openColumn = null;
+      dismiss = void 0;
+    };
+    menu.addEventListener("change", () => {
+      apply2();
+      if (!input.hidden) input.focus();
+    });
+    input.addEventListener("input", (event) => {
+      if (!(event instanceof InputEvent && event.isComposing)) applySoon();
+    });
+    input.addEventListener("compositionend", applySoon);
+    clear.addEventListener("click", () => {
+      input.value = "";
+      menu.value = "contains";
+      close();
+      request.onClose();
+    });
+    panel.addEventListener("keydown", (event) => {
+      if (!event.metaKey) event.stopPropagation();
+      var confirms = event.key === "Enter" && event.target === input;
+      if (event.isComposing || event.keyCode === 229 || !(confirms || event.key === "Escape")) return;
+      event.preventDefault();
+      close();
+      request.onClose();
+    });
+    document.addEventListener("pointerdown", onPointerDown, true);
+    openColumn = request.column;
+    input.hidden = WITHOUT_VALUE.has(menu.value);
+    place(panel, request.anchor);
+    (input.hidden ? menu : input).focus();
+    input.select();
+  }
+
+  // viewer-src/csv-query.ts
+  var EMPTY = { sort: null, filters: [] };
+  var query2 = EMPTY;
+  var status = null;
+  var ownerDocID = null;
+  var baseFormats = null;
+  var focusIndex = null;
+  function adoptCsvStatus(newStatus, docID2) {
+    if (docID2 === null || docID2 !== ownerDocID) {
+      closeCsvFilter();
+      baseFormats = null;
+    }
+    ownerDocID = docID2;
+    status = newStatus;
+    query2 = newStatus?.query ?? EMPTY;
+    var active = document.activeElement;
+    focusIndex = active instanceof HTMLElement && active.matches(".csv-query-button") ? queryButtons().indexOf(active) : null;
+  }
+  function csvBaseFormats() {
+    return status ? baseFormats : null;
+  }
+  function recordCsvBaseFormats(formats) {
+    if (!status) baseFormats = formats;
+  }
+  function csvFilterStatusText() {
+    if (!status || status.query.filters.length === 0) return "";
+    return (window._mmdUIStrings?.csvMatched || "{matched} of {total} rows").replace("{matched}", status.matched.toLocaleString()).replace("{total}", status.total.toLocaleString());
+  }
+  function send(next) {
+    query2 = next;
+    _mmdPostMessage(_MSG_CSV_QUERY_CHANGED, { query: next, document: _mmdDocID.current() });
+  }
+  function toggleSort(column) {
+    var current = query2.sort?.column === column ? query2.sort : null;
+    var sort = current?.descending ? null : { column, descending: current !== null };
+    send({ sort, filters: query2.filters });
+  }
+  function setFilter(column, condition, value, isActive) {
+    var filters = query2.filters.filter((filter) => filter.column !== column);
+    if (isActive) filters.push({ column, condition, value });
+    if (JSON.stringify(filters) !== JSON.stringify(query2.filters)) {
+      send({ sort: query2.sort, filters });
+    }
+  }
+  function clearCsvFilters() {
+    closeCsvFilter();
+    send({ sort: query2.sort, filters: [] });
+  }
+  function showFilter(column, name, anchor) {
+    if (csvFilterColumn() === column) {
+      closeCsvFilter();
+      return;
+    }
+    openCsvFilter({
+      column,
+      name,
+      anchor,
+      current: query2.filters.find((filter) => filter.column === column),
+      onChange: (condition, value, isActive) => {
+        setFilter(column, condition, value, isActive);
+      },
+      onClose: () => {
+        queryButtons()[column * 2 + 1]?.focus({ preventScroll: true });
+      }
+    });
+  }
+  function queryButtons() {
+    return Array.from(document.querySelectorAll(".csv-query-button"));
+  }
+  function makeButton(kind, name) {
+    var strings = window._mmdUIStrings;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "csv-query-button csv-" + kind + "-button";
+    button.tabIndex = -1;
+    var label = kind === "sort" ? strings?.csvSort || "Sort by {column}" : strings?.csvFilter || "Filter {column}";
+    button.title = label.replace("{column}", () => name);
+    button.setAttribute("aria-label", button.title);
+    return button;
+  }
+  function installCsvQuery(table2) {
+    if (!_mmdCanPostMessage(_MSG_CSV_QUERY_CHANGED)) return;
+    var headers = table2.tHead?.rows[0]?.cells;
+    if (!headers) return;
+    Array.from(headers).forEach((header, column) => {
+      if (header.querySelector(".csv-query-controls")) return;
+      var name = header.textContent?.trim() || String(column + 1);
+      var controls = document.createElement("span");
+      controls.className = "csv-query-controls";
+      var sortButton = makeButton("sort", name);
+      var filterButton = makeButton("filter", name);
+      filterButton.setAttribute("aria-haspopup", "dialog");
+      filterButton.addEventListener("click", () => {
+        showFilter(column, name, filterButton);
+      });
+      controls.append(sortButton, filterButton);
+      header.append(controls);
+      header.classList.add("csv-sortable");
+      header.addEventListener("click", (event) => {
+        if (isSortClick(event, sortButton)) toggleSort(column);
+      });
+      var sorted = query2.sort?.column === column ? query2.sort : null;
+      if (sorted) {
+        header.setAttribute("aria-sort", sorted.descending ? "descending" : "ascending");
+      }
+      var isFiltered = query2.filters.some((filter) => filter.column === column);
+      filterButton.setAttribute("aria-pressed", String(isFiltered));
+    });
+    installRovingFocus(table2);
+  }
+  function isSortClick(event, sortButton) {
+    if (!(event.target instanceof Element)) return false;
+    if (sortButton.contains(event.target)) return true;
+    if (event.target.closest("a, button, .csv-resize-handle, .path-ref")) return false;
+    return event.detail > 1 || (window.getSelection()?.toString() ?? "") === "";
+  }
+  function installRovingFocus(table2) {
+    var row = table2.tHead.rows[0];
+    var buttons = queryButtons();
+    if (buttons[0] && !buttons.some((button) => button.tabIndex === 0)) buttons[0].tabIndex = 0;
+    if (row.dataset["csvQuery"]) return;
+    row.dataset["csvQuery"] = "true";
+    row.addEventListener("focusin", (event) => {
+      if (!(event.target instanceof HTMLElement) || !event.target.matches(".csv-query-button"))
+        return;
+      for (var button of queryButtons()) button.tabIndex = button === event.target ? 0 : -1;
+    });
+    row.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (!(event.target instanceof HTMLElement)) return;
+      var all = queryButtons();
+      var index = all.indexOf(event.target);
+      if (index === -1) return;
+      event.preventDefault();
+      event.stopPropagation();
+      all[index + (event.key === "ArrowRight" ? 1 : -1)]?.focus();
+    });
+  }
+  function finishCsvQuery(isTable) {
+    if (!isTable) closeCsvFilter();
+    else if (focusIndex !== null) queryButtons()[focusIndex]?.focus({ preventScroll: true });
+    focusIndex = null;
+  }
+  function _mmdInitCsvQuery() {
+    var clear = document.getElementById("mmd-csv-clear-btn");
+    clear.textContent = window._mmdUIStrings?.csvClearFilters || "Clear Filters";
+    clear.addEventListener("click", clearCsvFilters);
+  }
+
   // viewer-src/zoom-store.ts
   var ZOOM_MIN = window._mmdZoomLimits.min;
   var ZOOM_MAX = window._mmdZoomLimits.max;
@@ -25192,7 +25484,8 @@
   function _renderCsv(diagramWrap, content, lang) {
     diagramWrap.classList.add("markdown-body", "csv-body");
     var diffTable = _renderedDiff((diff) => buildCsvDiffTable(diff, lang || ","));
-    var table2 = diffTable ?? buildCsvTable(content, lang || ",");
+    var table2 = diffTable ?? buildCsvTable(content, lang || ",", csvBaseFormats());
+    if (!diffTable) recordCsvBaseFormats(table2.formats);
     diagramWrap.innerHTML = table2.html;
     var element = diagramWrap.querySelector("table");
     if (element) {
@@ -25678,6 +25971,7 @@
     for (var r2 = firstNew; r2 < tbody.rows.length; r2++) {
       _walkTextNodes(tbody.rows[r2], false);
     }
+    installCsvQuery(table2);
     installCsvResize(table2);
     return true;
   }
@@ -25726,6 +26020,8 @@
 
   // viewer-src/truncation.ts
   var appliedTruncation = null;
+  var isTruncatedNow = false;
+  var appliedCsvStatus = "";
   function _mmdApplyTruncation(truncation, onlyIfChanged) {
     var key = JSON.stringify([truncation.isTruncated, truncation.lineCount, truncation.failed]);
     if (onlyIfChanged && key === appliedTruncation) {
@@ -25734,16 +26030,14 @@
     _mmdSetTruncated(truncation.isTruncated, truncation.lineCount, truncation.failed);
   }
   function _mmdSetTruncated(isTruncated, lineCount, failed) {
+    isTruncatedNow = isTruncated;
     appliedTruncation = JSON.stringify([isTruncated, lineCount, failed]);
     _mmdFind.setTruncated(isTruncated);
     _mmdJump.setTruncated(isTruncated);
     _mmdLineReveal.truncationChanged(isTruncated, failed);
-    var banner = document.getElementById("mmd-truncated-banner");
-    if (!isTruncated) {
-      banner.style.display = "none";
-      return;
-    }
-    banner.style.display = "flex";
+    _mmdUpdateBanner();
+    document.getElementById("mmd-truncated-part").style.display = isTruncated ? "contents" : "none";
+    if (!isTruncated) return;
     var strings = window._mmdBannerStrings || {};
     var textEl = document.getElementById("mmd-truncated-text");
     var btn = document.getElementById("mmd-load-more-btn");
@@ -25766,6 +26060,16 @@
       btn.style.display = "none";
     }
   }
+  function _mmdUpdateBanner() {
+    var status2 = csvFilterStatusText();
+    appliedCsvStatus = status2;
+    document.getElementById("mmd-csv-status").textContent = status2;
+    document.getElementById("mmd-csv-part").style.display = status2 ? "contents" : "none";
+    document.getElementById("mmd-truncated-banner").style.display = status2 || isTruncatedNow ? "flex" : "none";
+  }
+  function _mmdApplyCsvStatus() {
+    if (csvFilterStatusText() !== appliedCsvStatus) _mmdUpdateBanner();
+  }
   function _mmdLoadMore() {
     _mmdRequestMoreLines();
   }
@@ -25785,6 +26089,8 @@
       _mmdViewOptions.setDiffLayout(options.diffLayout);
       _mmdApplyTruncation(options.truncation, true);
       _mmdDocID.setPending(options.docID ?? null);
+      adoptCsvStatus(options.csv ?? null, options.docID ?? null);
+      _mmdApplyCsvStatus();
       if (typeof options.restoreScroll === "number") {
         _mmdScroll.setRestore(options.restoreScroll);
       }
@@ -25808,6 +26114,15 @@
       _mmdFind.invalidate();
     }
     return modeJustSwitched;
+  }
+  function _finishCsvTable(diagramWrap) {
+    var isQueryable = _mmdDocument.shape() === "csv-table";
+    var table2 = diagramWrap.classList.contains("csv-body") ? diagramWrap.querySelector("table") : null;
+    if (table2) {
+      if (isQueryable) installCsvQuery(table2);
+      installCsvResize(table2);
+    }
+    finishCsvQuery(isQueryable);
   }
   var _mmdLatestRender = 0;
   async function render(content, type, lang, options) {
@@ -25862,10 +26177,7 @@
     }
     _annotatePathRefs();
     _mmdResolveReferences();
-    if (shape === "csv-table") {
-      var csvTable = diagramWrap.querySelector("table");
-      if (csvTable) installCsvResize(csvTable);
-    }
+    _finishCsvTable(diagramWrap);
     var modeJustSwitched = _mmdFindRefreshAfterRender();
     var docSwitched = _mmdDocID.land();
     _mmdApplyZoom();
@@ -25927,6 +26239,7 @@
     _mmdInitColorScheme();
     _mmdFind.initControls();
     _mmdInitLoadMore();
+    _mmdInitCsvQuery();
     _mmdInitZoom();
     _mmdInitFontSize();
     _mmdInitCodeFont();

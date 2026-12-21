@@ -26,8 +26,21 @@ interface ViewerTruncation {
   failed: boolean;
 }
 
+/// CsvTableQuery（Swift）。CSV/TSV の並べ替えと絞り込み。列は 0 始まり。
+interface ViewerCsvQuery {
+  sort?: { column: number; descending: boolean } | null;
+  filters: { column: number; condition: string; value: string }[];
+}
+
+/// CsvTableStatus（Swift）。適用済みのクエリと件数。
+interface ViewerCsvStatus {
+  query: ViewerCsvQuery;
+  matched: number;
+  total: number;
+}
+
 /// ViewerRenderOptions（Swift）。描画のたびに render() の第 4 引数で届く表示オプション。
-/// Swift は nil の項目（diff / docID / restoreScroll）をキーごと省く。
+/// Swift は nil の項目（diff / docID / csv / restoreScroll）をキーごと省く。
 interface ViewerRenderOptions {
   mode: 'rendered' | 'source';
   lineNumbers: boolean;
@@ -35,6 +48,7 @@ interface ViewerRenderOptions {
   diffLayout: 'inline' | 'side-by-side';
   truncation: ViewerTruncation;
   docID?: number | null;
+  csv?: ViewerCsvStatus | null;
   restoreScroll?: number;
 }
 
@@ -53,6 +67,15 @@ interface ViewerUIStrings {
   csvResizeColumn?: string;
   csvResizeHint?: string;
   csvScrollHorizontally?: string;
+  csvSort?: string;
+  csvFilter?: string;
+  csvFilterCondition?: string;
+  csvFilterValue?: string;
+  csvClearFilter?: string;
+  csvClearFilters?: string;
+  csvMatched?: string;
+  // キーは CsvTableQuery.Condition（Swift）の rawValue。
+  csvConditions?: Record<string, string>;
   frontMatter?: string;
 }
 

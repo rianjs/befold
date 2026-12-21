@@ -4,6 +4,7 @@
 import { appendCodeChunk, appendCsvChunk, appendMarkdownChunk } from './chunk-append.js';
 import { lastLines } from './code-html.js';
 import { _mmdCsvNumberFormat } from './csv-number-format.js';
+import { finishCsvQuery, installCsvQuery } from './csv-query.js';
 import { prepareCsvResize, installCsvResize } from './csv-resize.js';
 import { _mmdDocID } from './doc-id.js';
 import { _mmdChunkTail, _mmdCsvColumns, _mmdDocument } from './document-state.js';
@@ -53,6 +54,20 @@ function _mmdFindRefreshAfterRender(): boolean {
     _mmdFind.invalidate();
   }
   return modeJustSwitched;
+}
+
+// 表の見出しの操作と列幅を付ける。パスの注釈より後に行い、列幅の測定を 1 回で済ませる。
+function _finishCsvTable(diagramWrap: HTMLElement): void {
+  var isQueryable = _mmdDocument.shape() === 'csv-table';
+  var table = diagramWrap.classList.contains('csv-body')
+    ? diagramWrap.querySelector('table')
+    : null;
+  if (table) {
+    // 列幅の測定に見出しのボタンも含めるため、先に付ける。差分の表には付けない。
+    if (isQueryable) installCsvQuery(table);
+    installCsvResize(table);
+  }
+  finishCsvQuery(isQueryable);
 }
 
 // 最後に始めた render の番号。図の描画を待つ間に次の render が DOM を置き換えると、
@@ -147,11 +162,7 @@ async function render(
 
   _annotatePathRefs();
   _mmdResolveReferences();
-  // Measure columns after link annotation so opening CSV does not lay out the table twice.
-  if (shape === 'csv-table') {
-    var csvTable = diagramWrap.querySelector('table');
-    if (csvTable) installCsvResize(csvTable);
-  }
+  _finishCsvTable(diagramWrap);
   var modeJustSwitched = _mmdFindRefreshAfterRender();
   var docSwitched = _mmdDocID.land();
   _mmdApplyZoom();

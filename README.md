@@ -146,7 +146,8 @@ be opened or bookmarked, or the app failed to launch), `64` on invalid arguments
 - **Progressive rendering**: Markdown, CSV/TSV, XML, and source files are read and drawn from
   the top in chunks, so huge files don't block
 - **Tables**: CSV/TSV columns can be resized or auto-fit, and numbers are right-aligned with
-  optional digit grouping
+  optional digit grouping. Click a column header to sort, or filter by column; the file itself
+  is never changed
 - **PDF**: continuous scrolling, find, and a page indicator you can type a page number into
 - **Zoom**: `⌘+` / `⌘-` / `⌘0`
 - **Find in page**: `⌘F` to search (case-sensitive, whole-word and regex options), `⌘G` /

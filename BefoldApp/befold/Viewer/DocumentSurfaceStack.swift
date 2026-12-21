@@ -168,6 +168,7 @@ struct DocumentSurfaceStack: View {
                     fileType: store.contentState.fileType,
                     filePath: store.contentState.filePath,
                     documentID: store.contentState.documentID,
+                    csvStatus: store.contentState.csvStatus,
                     hasDeclaredHTMLCharset: store.contentState.htmlTraits?.hasDeclaredCharset,
                     isSourceMode: store.isSourceMode,
                     showLineNumbers: store.showLineNumbers,

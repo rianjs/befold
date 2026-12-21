@@ -87,6 +87,9 @@ final class DocumentSource {
     /// 進めてよいのは `DocumentSource+Loading` の loadContent だけ。
     var loadGeneration = 0
 
+    /// CSV/TSV の並べ替えと絞り込み。保存はせず、別の文書を開くと捨てる。
+    var csvQuery = CsvQueryState()
+
     /// 削除確定のグレース期間を持つ係。張り直しは `DocumentSource+FileWatching` が行う。
     let fileGoneWatchdog: FileGoneWatchdog
 

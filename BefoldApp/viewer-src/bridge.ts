@@ -21,6 +21,7 @@ var _MSG_FIND_OPTIONS_CHANGED = 'findOptionsChanged' as const;
 var _MSG_JUMP_LEVELS_CHANGED = 'jumpLevelsChanged' as const;
 var _MSG_LOAD_MORE_LINES = 'loadMoreLines' as const;
 var _MSG_RESOLVE_REFERENCES = 'resolveReferences' as const;
+var _MSG_CSV_QUERY_CHANGED = 'csvQueryChanged' as const;
 
 /// JS → Swift のメッセージ名。上のリテラルから導出しているので、
 /// 名前を足す・変えるときに書き換える場所は値の 1 箇所だけ。
@@ -31,7 +32,8 @@ type ViewerMessageName =
   | typeof _MSG_FIND_OPTIONS_CHANGED
   | typeof _MSG_JUMP_LEVELS_CHANGED
   | typeof _MSG_LOAD_MORE_LINES
-  | typeof _MSG_RESOLVE_REFERENCES;
+  | typeof _MSG_RESOLVE_REFERENCES
+  | typeof _MSG_CSV_QUERY_CHANGED;
 
 // postMessage を一箇所に集約するヘルパー。ハンドラ未登録の WebView
 // （例: 機能限定ホスト)でも安全に呼べるよう存在チェックを内包する。
@@ -46,6 +48,11 @@ function _mmdPostMessage(name: ViewerMessageName, payload: object): boolean {
     return true;
   }
   return false;
+}
+
+// 受け手が登録されているか。1 回描画のホスト(QuickLook)では操作の口ごと出さないために使う。
+function _mmdCanPostMessage(name: ViewerMessageName): boolean {
+  return Boolean(window.webkit?.messageHandlers?.[name]);
 }
 
 // ホスト機能フラグ(Swift 側が window._mmdHostFeatures として注入)を読む。
@@ -79,7 +86,9 @@ export {
   _MSG_JUMP_LEVELS_CHANGED,
   _MSG_LOAD_MORE_LINES,
   _MSG_RESOLVE_REFERENCES,
+  _MSG_CSV_QUERY_CHANGED,
   _mmdPostMessage,
+  _mmdCanPostMessage,
   _mmdRequestMoreLines,
   isHostFeatureEnabled,
 };

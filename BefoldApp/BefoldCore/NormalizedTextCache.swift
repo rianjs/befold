@@ -22,7 +22,7 @@ public struct NormalizedTextCache: Sendable {
 
     /// 正規化済みバイト列(改行コードは LF に統一済み)。normalizeFully: false の場合、
     /// ensureNormalized で処理した範囲までしか含まない(ファイル全体とは限らない)。
-    private var normalizedBytes: [UInt8]
+    private(set) var normalizedBytes: [UInt8]
     /// normalizedBytes 内の各行の先頭バイトオフセット。normalizedBytes と同様、
     /// 処理済み範囲までを保持する。
     private var lineStartOffsets: [Int]

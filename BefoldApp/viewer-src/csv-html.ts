@@ -275,12 +275,15 @@ function buildTableHtml(rows: string[][], formats: CsvColumnFormat[]): string {
 // チャンク追記(render.js の appendChunk)が同じ書式を使うために返す。
 // 判定と組み立てを 1 つの入口に閉じることで、片方だけ別の rows から
 // 作られる経路を作らない。
+// knownFormats は並べ替え・絞り込みの前に判定した書式。先頭の行が入れ替わっても
+// 桁区切りや寄せを変えないために使う。
 function buildCsvTable(
   content: string,
   delimiter: string,
+  knownFormats?: CsvColumnFormat[] | null,
 ): { html: string; formats: CsvColumnFormat[] } {
   var rows = parseCsv(content, delimiter);
-  var formats = analyzeCsvColumns(rows);
+  var formats = knownFormats ?? analyzeCsvColumns(rows);
   return { html: buildTableHtml(rows, formats), formats: formats };
 }
 

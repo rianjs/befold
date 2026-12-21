@@ -25,7 +25,8 @@ public extension ViewerRenderer {
         contentUpdateGeneration += 1
         let input = ContentUpdateInput(
             content: content, contentRevision: contentRevision, fileType: fileType,
-            filePath: document.url, documentID: document.documentID, hasDeclaredHTMLCharset: hasDeclaredHTMLCharset,
+            filePath: document.url, documentID: document.documentID,
+            csvStatus: document.csvStatus, hasDeclaredHTMLCharset: hasDeclaredHTMLCharset,
             isSourceMode: isSourceMode, showLineNumbers: showLineNumbers,
             truncation: truncation, generation: contentUpdateGeneration, diffState: diffState
         )

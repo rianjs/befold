@@ -104,7 +104,7 @@ final class ViewerScriptDispatcher {
             isSourceMode: request.isSourceMode, showLineNumbers: request.showLineNumbers,
             diff: diffState.text, diffLayout: diffState.layout,
             truncation: request.truncation.snapshot, documentID: request.documentID,
-            restoreScroll: restoreFromPersistedPosition ? renderer.scrollPositionToRestore : nil
+            csv: request.csvStatus, restoreScroll: restoreFromPersistedPosition ? renderer.scrollPositionToRestore : nil
         )
         guard let script = ViewerBridge.renderScript(
             content: renderable.content, type: renderable.type, lang: renderable.lang, options: options
@@ -113,7 +113,8 @@ final class ViewerScriptDispatcher {
         renderer.recordRendered(
             RenderedStateMirror(
                 contentRevision: request.contentRevision, fileType: request.fileType,
-                filePath: request.filePath, documentID: request.documentID, showLineNumbers: request.showLineNumbers,
+                filePath: request.filePath, documentID: request.documentID,
+                csvStatus: request.csvStatus, showLineNumbers: request.showLineNumbers,
                 isSourceMode: request.isSourceMode, truncation: request.truncation,
                 diffState: diffState
             )

@@ -40,6 +40,10 @@ public enum ViewerBridgeMessage: String, CaseIterable, Sendable {
     /// JS 側が検出したパス参照の解決を要求するとき。payload: { paths: [String] }
     case resolveReferences
 
+    /// CSV/TSV の表で並べ替え・絞り込みが変わったとき。
+    /// payload: { query: CsvTableQuery, document: Int | null }
+    case csvQueryChanged
+
     /// ホストの対話的ブリッジ(`RendererFeatures.allowsInteractiveBridging`)を要するか。
     /// false のホスト(QuickLook 拡張等の静的 1 回描画)では、これが true のものを
     /// そもそも登録しない(多層防御: XSS が postMessage を直接呼んでも Swift へ届かない)。
@@ -47,7 +51,7 @@ public enum ViewerBridgeMessage: String, CaseIterable, Sendable {
         switch self {
         case .zoomChanged, .findOptionsChanged, .jumpLevelsChanged:
             false
-        case .referenceActivated, .referenceContextMenu, .loadMoreLines, .resolveReferences:
+        case .referenceActivated, .referenceContextMenu, .loadMoreLines, .resolveReferences, .csvQueryChanged:
             true
         }
     }
@@ -63,6 +67,7 @@ public enum ViewerBridgeMessage: String, CaseIterable, Sendable {
         case .referenceActivated: Set(PayloadKey.ReferenceActivated.allCases.map(\.rawValue))
         case .referenceContextMenu: Set(PayloadKey.ReferenceContextMenu.allCases.map(\.rawValue))
         case .loadMoreLines: []
+        case .csvQueryChanged: Set(PayloadKey.CsvQueryChanged.allCases.map(\.rawValue))
         case .resolveReferences: Set(PayloadKey.ResolveReferences.allCases.map(\.rawValue))
         }
     }
@@ -105,6 +110,13 @@ public enum ViewerBridgeMessage: String, CaseIterable, Sendable {
         /// resolveReferences のキー。
         public enum ResolveReferences: String, CaseIterable, Sendable {
             case paths
+        }
+
+        /// csvQueryChanged のキー。
+        public enum CsvQueryChanged: String, CaseIterable, Sendable {
+            case query
+            /// 操作した表の文書の ID。zoomChanged の document と同じ値。
+            case document
         }
 
         /// referenceContextMenu のキー。

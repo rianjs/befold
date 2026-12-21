@@ -15,6 +15,7 @@ extension DocumentSource {
         fileGoneWatchdog.cancel()
         fileWatcher?.stop()
         setRequest(url, documentID: documentID)
+        csvQuery.query = CsvTableQuery()
         loadContent()
 
         fileWatcher = makeWatcher(url, watcherDebounceDelay, { [weak self] in

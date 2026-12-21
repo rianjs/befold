@@ -24,6 +24,8 @@ export * from './csv-diff.js';
 export * from './diff-units.js';
 export * from './markdown-diff.js';
 export * from './csv-html.js';
+export * from './csv-query.js';
+export * from './csv-filter-popover.js';
 export * from './zoom-store.js';
 export * from './zoom.js';
 export * from './scroll.js';

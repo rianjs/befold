@@ -138,7 +138,7 @@ struct ViewerBridgeContractTests {
         let keys = try ViewerBridgeContractSupport.bridgeGlobalKeys(
             from: ViewerBridge.uiStringsScript(), global: "window._mmdUIStrings"
         )
-        #expect(keys.count == 8)
+        #expect(keys.count == 16)
         for key in keys {
             #expect(source.contains(".\(key)"), "UI キー '\(key)' が viewer-bundle.js で読まれていない")
         }
@@ -161,6 +161,13 @@ struct ViewerBridgeContractTests {
             "csvResizeColumn",
             "csvResizeHint",
             "csvScrollHorizontally",
+            "csvSort",
+            "csvFilter",
+            "csvFilterCondition",
+            "csvFilterValue",
+            "csvClearFilter",
+            "csvClearFilters",
+            "csvMatched",
             "frontMatter",
         ] {
             #expect((decoded[key] as? String)?.isEmpty == false)
@@ -172,11 +179,24 @@ struct ViewerBridgeContractTests {
     @Test("CSV 操作のラベル・ヒントが en/ja に訳されている")
     func csvResizeStringsAreLocalized() throws {
         let catalog = try LocalizableCatalog.load(bundle: .befoldKitResources)
-        for key in ["viewer.csv.resizeColumn", "viewer.csv.resizeHint", "viewer.csv.scrollHorizontally"] {
+        let controls = [
+            "resizeColumn", "resizeHint", "scrollHorizontally", "sort", "filter", "filterCondition", "filterValue",
+            "clearFilter", "clearFilters", "matched",
+        ]
+        let conditions = CsvTableQuery.Condition.allCases.map { "condition.\($0.rawValue)" }
+        for key in (controls + conditions).map({ "viewer.csv.\($0)" }) {
             for lang in ["en", "ja"] {
                 #expect(catalog[key]?[lang]?.isEmpty == false, "\(lang) に \(key) の訳が無い")
             }
         }
+    }
+
+    @Test("絞り込みの条件が viewer の選択肢と過不足なく一致する")
+    func csvConditionsMatchJS() throws {
+        let source = try ViewerBridgeContractSupport.viewerBundleSource()
+        let table = try #require(source.firstMatch(of: /var CSV_CONDITIONS = \[([\s\S]*?)\];/))
+        let names = table.1.matches(of: /\["(\w+)",/).map { String($0.1) }
+        #expect(names.sorted() == CsvTableQuery.Condition.allCases.map(\.rawValue).sorted())
     }
 
     /// bar-mode.ts の MODES に足したモードが Swift のモード一覧と Localizable.xcstrings の

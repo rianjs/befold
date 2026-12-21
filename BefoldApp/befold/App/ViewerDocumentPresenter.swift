@@ -252,6 +252,7 @@ final class ViewerDocumentPresenter {
     func applyDisplayMode(_ newValue: ViewerDisplayMode) {
         if store.displayMode != newValue {
             store.displayMode = newValue
+            source.setCsvSourceShown(newValue.isSourceMode)
             if !newValue.showsDiff {
                 store.diffContent = .unavailable
             }

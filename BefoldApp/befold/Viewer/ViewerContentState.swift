@@ -58,6 +58,9 @@ final class ViewerContentState {
     /// 段階読み込み中の行チャンクセッション。ファイル再読込・close でリセットする。
     private(set) var chunkSession: (any ChunkedTextReading)?
 
+    /// 表示中の CSV/TSV に当てた並べ替え・絞り込みと件数。元の表のままなら nil。
+    private(set) var csvStatus: CsvTableStatus?
+
     /// 前回適用したキャッシュの dataHash。同一内容スキップの比較に使う。
     /// 別ファイルへ移った時点で nil に戻す(`finishLoading(url:)`)。
     @ObservationIgnored private var contentHash: Int?
@@ -163,6 +166,10 @@ final class ViewerContentState {
         let tracksLineCount: Bool
         /// HTML の性質。.chunked(HTML は非対応)は常に nil。
         let htmlTraits: HTMLTraits?
+
+        var csvStatus: CsvTableStatus? {
+            (chunkSession as? CsvTableReader)?.status
+        }
     }
 
     /// 同じファイルを同じ内容で読み直したかどうか。dataHash・fileType が一致し、直前の
@@ -171,7 +178,7 @@ final class ViewerContentState {
     /// (`finishLoading(url:)`)。
     private func isUnchanged(_ state: DisplayState) -> Bool {
         guard let newHash = state.contentHash else { return false }
-        return newHash == contentHash && state.fileType == fileType && !loadFailed
+        return newHash == contentHash && state.fileType == fileType && state.csvStatus == csvStatus && !loadFailed
     }
 
     /// 表示状態を一括更新する。同じファイルの同一内容(dataHash・fileType が一致し、直前の
@@ -184,6 +191,7 @@ final class ViewerContentState {
         fileType = state.fileType
         contentHash = state.contentHash
         chunkSession = state.chunkSession
+        csvStatus = state.csvStatus
         rejectReason = state.rejectReason
         isTruncated = state.isTruncated
         loadFailed = false

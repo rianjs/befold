@@ -13,6 +13,7 @@ final class BridgeMessageRouter: SurfaceBridgeMessageObserver {
     private typealias ZoomKey = ViewerBridgeMessage.PayloadKey.ZoomChanged
     private typealias FindKey = ViewerBridgeMessage.PayloadKey.FindOptionsChanged
     private typealias JumpLevelsKey = ViewerBridgeMessage.PayloadKey.JumpLevelsChanged
+    private typealias CsvQueryKey = ViewerBridgeMessage.PayloadKey.CsvQueryChanged
     private typealias ContextMenuKey = ViewerBridgeMessage.PayloadKey.ReferenceContextMenu
 
     private unowned let renderer: ViewerRenderer
@@ -34,6 +35,7 @@ final class BridgeMessageRouter: SurfaceBridgeMessageObserver {
         case .findOptionsChanged: handleFindOptionsChanged(body: body)
         case .jumpLevelsChanged: handleJumpLevelsChanged(body: body)
         case .loadMoreLines: renderer.handleLoadMoreLines()
+        case .csvQueryChanged: handleCsvQueryChanged(body: body)
         case .resolveReferences: renderer.referenceQueue.handle(body: body)
         }
     }
@@ -65,6 +67,16 @@ final class BridgeMessageRouter: SurfaceBridgeMessageObserver {
               let href = payload[ContextMenuKey.href.rawValue] as? String
         else { return }
         renderer.delegate?.renderer(renderer, didRequestContextMenuFor: href)
+    }
+
+    private func handleCsvQueryChanged(body: Any) {
+        guard let payload = body as? [String: Any], let query = payload[CsvQueryKey.query.rawValue],
+              JSONSerialization.isValidJSONObject(query),
+              let data = try? JSONSerialization.data(withJSONObject: query),
+              let decoded = try? JSONDecoder().decode(CsvTableQuery.self, from: data)
+        else { return }
+        let documentID = (payload[CsvQueryKey.document.rawValue] as? NSNumber)?.intValue
+        renderer.delegate?.renderer(renderer, didChangeCsvQuery: decoded, forDocument: documentID)
     }
 
     private func handleFindOptionsChanged(body: Any) {

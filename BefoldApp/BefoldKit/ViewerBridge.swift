@@ -259,6 +259,14 @@ public enum ViewerBridge {
         let csvResizeColumn: String
         let csvResizeHint: String
         let csvScrollHorizontally: String
+        let csvSort: String
+        let csvFilter: String
+        let csvFilterCondition: String
+        let csvFilterValue: String
+        let csvClearFilter: String
+        let csvClearFilters: String
+        let csvMatched: String
+        let csvConditions: [String: String]
         let frontMatter: String
     }
 
@@ -268,6 +276,10 @@ public enum ViewerBridge {
         let modes = Dictionary(uniqueKeysWithValues: barModes.map { mode in
             (mode, bundle.localizedString(forKey: "viewer.mode.\(mode)", value: nil, table: nil))
         })
+        let conditions = Dictionary(uniqueKeysWithValues: CsvTableQuery.Condition.allCases.map { condition in
+            let key = "viewer.csv.condition.\(condition.rawValue)"
+            return (condition.rawValue, bundle.localizedString(forKey: key, value: nil, table: nil))
+        })
         let strings = UIStrings(
             modes: modes,
             zoomOut: String(localized: "viewer.diagram.zoomOut", bundle: bundle),
@@ -276,6 +288,14 @@ public enum ViewerBridge {
             csvResizeColumn: String(localized: "viewer.csv.resizeColumn", bundle: bundle),
             csvResizeHint: String(localized: "viewer.csv.resizeHint", bundle: bundle),
             csvScrollHorizontally: String(localized: "viewer.csv.scrollHorizontally", bundle: bundle),
+            csvSort: String(localized: "viewer.csv.sort", bundle: bundle),
+            csvFilter: String(localized: "viewer.csv.filter", bundle: bundle),
+            csvFilterCondition: String(localized: "viewer.csv.filterCondition", bundle: bundle),
+            csvFilterValue: String(localized: "viewer.csv.filterValue", bundle: bundle),
+            csvClearFilter: String(localized: "viewer.csv.clearFilter", bundle: bundle),
+            csvClearFilters: String(localized: "viewer.csv.clearFilters", bundle: bundle),
+            csvMatched: String(localized: "viewer.csv.matched", bundle: bundle),
+            csvConditions: conditions,
             frontMatter: String(localized: "viewer.markdown.frontMatter", bundle: bundle)
         )
         return assignGlobalScript("window._mmdUIStrings", strings)

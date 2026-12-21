@@ -42,6 +42,10 @@ extension ViewerWindowController: ViewerRendererDelegate {
         await source.loadMoreLines()
     }
 
+    func renderer(_: ViewerRenderer, didChangeCsvQuery query: CsvTableQuery, forDocument documentID: Int?) {
+        source.setCsvQuery(query, documentID: documentID)
+    }
+
     func rendererDidRequestReload(_: ViewerRenderer) {
         source.loadContent(forceRefresh: true)
     }

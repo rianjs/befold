@@ -57,7 +57,8 @@ extension DocumentSource {
                 fileReader: fileReader,
                 chunkedReaderFactory: makeChunkedReader,
                 isPDFReadable: PDFDataProbe.isReadable
-            )
+            ),
+            csvQuery: csvQuery.effective
         ) { [weak self] outcome in
             self?.applyLoaded(
                 outcome,
@@ -67,6 +68,28 @@ extension DocumentSource {
                 forceRefresh: forceRefresh
             )
         }
+    }
+
+    /// CSV/TSV の表を並べ替え・絞り込みする。読み直しと同じ経路を通すので、着地までは今の表が残り、
+    /// 途中でファイルが変わっても世代の確認で新しいほうが勝つ。
+    /// `documentID` は操作した表の文書。切り替えの直後に届いた前の文書の操作は捨てる。
+    func setCsvQuery(_ query: CsvTableQuery, documentID: Int?) {
+        guard isRequestLanded, documentID == contentState.documentID, query != csvQuery.query else { return }
+        csvQuery.query = query
+        reloadForCsvQuery()
+    }
+
+    /// ソース表示では行番号がファイルの行を指すよう、クエリを当てずに元の順で見せる。
+    func setCsvSourceShown(_ isShown: Bool) {
+        guard csvQuery.isSourceShown != isShown else { return }
+        csvQuery.isSourceShown = isShown
+        if !csvQuery.query.isIdentity { reloadForCsvQuery() }
+    }
+
+    private func reloadForCsvQuery() {
+        // 続けて操作されたときに、使われない並べ替えを積み上げない。
+        loadTask?.cancel()
+        loadContent()
     }
 
     /// 読み込み結果を表示状態へ適用する。世代が追い越されていれば捨てる。

@@ -21,13 +21,18 @@ enum ViewerLoadStarter {
     /// 捕捉するものはいずれも Sendable（`FileReading` / `@Sendable` クロージャ）なので、
     /// アクターを離れて渡せる。
     ///
+    /// - Parameter csvQuery: CSV/TSV の表に当てる並べ替えと絞り込み。
     /// - Parameter apply: 読み込み結果を表示へ渡す処理。MainActor 上で 1 回だけ呼ばれる。
     nonisolated static func start(
         _ inputs: ViewerLoadPipeline.Inputs,
+        csvQuery: CsvTableQuery = CsvTableQuery(),
         apply: @escaping @MainActor (ViewerLoadPipeline.Outcome) -> Void
     ) -> Task<Void, Never> {
         Task {
-            let outcome = await ViewerLoadPipeline.load(inputs, host: .app)
+            let loaded = await ViewerLoadPipeline.load(inputs, host: .app)
+            let outcome = await CsvTableReader.applying(
+                csvQuery, to: loaded, delimiter: inputs.fileType.csvDelimiter
+            )
             // キャンセルの確認は MainActor へ戻る前に行う。戻ってから見ると、
             // 閉じた窓の状態へ触りに行くぶんだけ無駄が増える。
             guard !Task.isCancelled else { return }

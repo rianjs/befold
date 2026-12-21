@@ -122,6 +122,312 @@
         }
       }
     },
+    "viewer.csv.sort": {
+      "comment": "Accessible name for the CSV/TSV column sort button. {column} is the header text.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by {column}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{column}で並べ替え"
+          }
+        }
+      }
+    },
+    "viewer.csv.filter": {
+      "comment": "Accessible name for the CSV/TSV column filter button and popover. {column} is the header text.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter {column}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{column}を絞り込む"
+          }
+        }
+      }
+    },
+    "viewer.csv.filterCondition": {
+      "comment": "Accessible name for the condition menu in the CSV/TSV filter popover.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condition"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条件"
+          }
+        }
+      }
+    },
+    "viewer.csv.filterValue": {
+      "comment": "Placeholder and accessible name for the value field in the CSV/TSV filter popover.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Value"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "値"
+          }
+        }
+      }
+    },
+    "viewer.csv.clearFilter": {
+      "comment": "Button that removes the filter from one CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解除"
+          }
+        }
+      }
+    },
+    "viewer.csv.clearFilters": {
+      "comment": "Button that removes the filters from all CSV/TSV columns.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear Filters"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "絞り込みを解除"
+          }
+        }
+      }
+    },
+    "viewer.csv.matched": {
+      "comment": "Number of CSV/TSV rows that match the filters.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{matched} of {total} rows"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{total} 行中 {matched} 行"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.contains": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "contains"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "を含む"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.notContains": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "does not contain"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "を含まない"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.equals": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "equals"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "と等しい"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.notEquals": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "does not equal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "と等しくない"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.greater": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "greater than"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "より大きい"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.greaterOrEqual": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "at least"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以上"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.less": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "less than"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "より小さい"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.lessOrEqual": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "at most"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以下"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.blank": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "is empty"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空"
+          }
+        }
+      }
+    },
+    "viewer.csv.condition.notBlank": {
+      "comment": "Filter condition for a CSV/TSV column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "is not empty"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空でない"
+          }
+        }
+      }
+    },
     "viewer.csv.scrollHorizontally": {
       "comment": "Accessible name for the CSV/TSV horizontal scrollbar.",
       "extractionState": "manual",

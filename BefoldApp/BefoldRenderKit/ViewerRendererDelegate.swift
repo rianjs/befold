@@ -29,12 +29,15 @@ public protocol ViewerRendererDelegate: AnyObject {
     func renderer(_ renderer: ViewerRenderer, resolveReferences paths: [String]) async -> [String: String]
     /// JS 側「続きを読み込む」が押された。次チャンクと更新後の表示状態を返す。
     func rendererDidRequestMoreLines(_ renderer: ViewerRenderer) async -> LoadMoreLinesResult?
+    /// CSV/TSV の表で並べ替え・絞り込みが変わった。`documentID` は操作した表の文書。
+    func renderer(_ renderer: ViewerRenderer, didChangeCsvQuery query: CsvTableQuery, forDocument documentID: Int?)
     /// 表示中の文書を読み直す。viewer.html ではなくホストが持つファイルを対象にする。
     func rendererDidRequestReload(_ renderer: ViewerRenderer)
 }
 
 public extension ViewerRendererDelegate {
     func rendererDidRequestReload(_: ViewerRenderer) {}
+    func renderer(_: ViewerRenderer, didChangeCsvQuery _: CsvTableQuery, forDocument _: Int?) {}
     func renderer(_: ViewerRenderer, didActivateReference _: String, disposition _: OpenDisposition) {}
     func renderer(_: ViewerRenderer, didRequestContextMenuFor _: String) {}
     func renderer(_: ViewerRenderer, resolveReferences _: [String]) async -> [String: String] {

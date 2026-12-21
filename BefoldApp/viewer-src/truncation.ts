@@ -1,6 +1,7 @@
 // 段階読み込み中のバナー表示と「続きを読み込む」の要求。
 
 import { _mmdRequestMoreLines, isHostFeatureEnabled } from './bridge.js';
+import { csvFilterStatusText } from './csv-query.js';
 import { _mmdFind } from './find.js';
 import { _mmdJump } from './jump.js';
 import { _mmdLineReveal } from './reveal-line.js';
@@ -16,6 +17,8 @@ import { _mmdLineReveal } from './reveal-line.js';
 // 最後に反映した状態。render() は前回と同じなら反映し直さない(行の表示の試行が
 // 描き直す前の DOM で走らないように。Swift が変わったときだけ送っていた頃と同じ振る舞い)。
 var appliedTruncation: string | null = null;
+var isTruncatedNow = false;
+var appliedCsvStatus = '';
 
 // Swift から届いた段階読み込みの状態を反映する。render は onlyIfChanged を true で、
 // appendChunk は false で呼ぶ(追記のたびに反映するのが以前からの振る舞い)。
@@ -32,16 +35,14 @@ function _mmdSetTruncated(
   lineCount: number | undefined,
   failed: boolean,
 ): void {
+  isTruncatedNow = isTruncated;
   appliedTruncation = JSON.stringify([isTruncated, lineCount, failed]);
   _mmdFind.setTruncated(isTruncated);
   _mmdJump.setTruncated(isTruncated);
   _mmdLineReveal.truncationChanged(isTruncated, failed);
-  var banner = document.getElementById('mmd-truncated-banner')!;
-  if (!isTruncated) {
-    banner.style.display = 'none';
-    return;
-  }
-  banner.style.display = 'flex';
+  _mmdUpdateBanner();
+  document.getElementById('mmd-truncated-part')!.style.display = isTruncated ? 'contents' : 'none';
+  if (!isTruncated) return;
   var strings: ViewerBannerStrings = window._mmdBannerStrings || {};
   var textEl = document.getElementById('mmd-truncated-text')!;
   var btn = document.getElementById('mmd-load-more-btn')!;
@@ -67,6 +68,21 @@ function _mmdSetTruncated(
   }
 }
 
+// バナーは「続きがある」と「絞り込み中」のどちらかで出す。
+function _mmdUpdateBanner(): void {
+  var status = csvFilterStatusText();
+  appliedCsvStatus = status;
+  document.getElementById('mmd-csv-status')!.textContent = status;
+  document.getElementById('mmd-csv-part')!.style.display = status ? 'contents' : 'none';
+  document.getElementById('mmd-truncated-banner')!.style.display =
+    status || isTruncatedNow ? 'flex' : 'none';
+}
+
+// 絞り込みの件数が変わったときだけバナーへ反映する。
+function _mmdApplyCsvStatus(): void {
+  if (csvFilterStatusText() !== appliedCsvStatus) _mmdUpdateBanner();
+}
+
 function _mmdLoadMore() {
   // 多層防御(hostFeatures の確認)は _mmdRequestMoreLines が持つ。
   _mmdRequestMoreLines();
@@ -80,4 +96,10 @@ function _mmdInitLoadMore() {
   });
 }
 
-export { _mmdApplyTruncation, _mmdSetTruncated, _mmdLoadMore, _mmdInitLoadMore };
+export {
+  _mmdApplyCsvStatus,
+  _mmdApplyTruncation,
+  _mmdSetTruncated,
+  _mmdLoadMore,
+  _mmdInitLoadMore,
+};

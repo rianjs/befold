@@ -32,12 +32,14 @@ public struct ViewerRenderOptions: Encodable, Equatable, Sendable {
     /// この render が表示する文書の ID（ホストの窓内 ID。リネームでは変わらない）。JS は render
     /// 開始時に採用し、倍率の通知に載せて返す（TASK-393 / TASK-947.3）。nil は文書なし。
     public let docID: Int?
+    /// CSV/TSV に当てた並べ替え・絞り込みと件数。nil は元の表のまま。
+    public let csv: CsvTableStatus?
     /// 描画後に復元するスクロール位置。nil は復元しない（JS は描画直前の位置を保つ）。
     public let restoreScroll: Double?
 
     public init(
         isSourceMode: Bool, showLineNumbers: Bool, diff: String?, diffLayout: ViewerDiffLayout,
-        truncation: Truncation, documentID: Int?, restoreScroll: Double?
+        truncation: Truncation, documentID: Int?, csv: CsvTableStatus? = nil, restoreScroll: Double?
     ) {
         mode = ViewerBridge.ViewMode(isSourceMode: isSourceMode)
         lineNumbers = showLineNumbers
@@ -45,6 +47,7 @@ public struct ViewerRenderOptions: Encodable, Equatable, Sendable {
         self.diffLayout = diffLayout
         self.truncation = truncation
         docID = documentID
+        self.csv = csv
         // 非有限値は JSON にできず、スナップショットごと送れなくなるため先頭へ倒す。
         self.restoreScroll = restoreScroll.map { $0.isFinite ? $0 : 0 }
     }
