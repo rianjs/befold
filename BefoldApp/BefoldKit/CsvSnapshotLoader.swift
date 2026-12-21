@@ -13,7 +13,7 @@ public extension CsvDocument {
             Result {
                 let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
                 let byteCount = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-                if byteCount > NormalizedTextCache.maxFileSizeBytes {
+                if byteCount > LoadHost.app.sizeLimit(for: .chunkedText) {
                     throw NormalizedTextCacheError.fileTooLarge
                 }
                 return try Data(contentsOf: url)
@@ -28,14 +28,7 @@ public extension CsvDocument {
 /// MainActor から呼ばれても、重い処理はこの actor 上で行う。
 private actor CsvSnapshotLoader {
     func document(data: Data, delimiter: CsvDelimiter) async throws -> CsvDocument {
-        try Task.checkCancellation()
-        var cache = try NormalizedTextCache(data: data, normalizeFully: false)
-        while !cache.isFullyNormalized {
-            try Task.checkCancellation()
-            cache.ensureNormalized(minimumLineCount: .max, minimumByteCount: cache.normalizedByteCount + 1)
-            await Task.yield()
-        }
-        try Task.checkCancellation()
-        return try CsvDocument(normalizedBytes: cache.completeSnapshotBytes, delimiter: delimiter)
+        let bytes = try await NormalizedTextCache.normalizedBytes(of: data, host: .app)
+        return try CsvDocument(normalizedBytes: bytes, delimiter: delimiter)
     }
 }

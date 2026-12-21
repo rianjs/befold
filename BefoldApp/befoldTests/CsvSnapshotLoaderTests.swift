@@ -21,7 +21,7 @@ struct CsvSnapshotLoaderTests {
         let source = "name,value\n" + (0 ..< 1300).map {
             "record\($0),\(String(repeating: "x", count: 2100))\n"
         }.joined()
-        let cache = try NormalizedTextCache(data: Data(source.utf8), normalizeFully: false)
+        let cache = try NormalizedTextCache(data: Data(source.utf8), normalizeFully: false, host: .app)
         let reader = StringChunkReader(cache: cache, respectsCSVQuotes: true)
         let reference = StringChunkReader(cache: cache, respectsCSVQuotes: true)
         let first = await reader.readNextChunk()
